@@ -13,7 +13,7 @@
      place it is written down; the menu reads it from here. Every commit that
      touches index.html or logic.js raises it exactly once — patch for fixes,
      minor for new behaviour. See CLAUDE.md. */
-  var VERSION = '1.0.9';
+  var VERSION = '1.0.10';
 
   /* ===================================================================
      Section 0 — languages
@@ -36,7 +36,8 @@
 
   var REQUIRED_LOCALE_FIELDS = ['id', 'label', 'htmlLang', 'speechLang', 'decimal',
                                 'spell', 'extraWords', 'fillerWords', 'plural',
-                                'spokenQuestion', 'texts'];
+                                'spokenQuestion', 'spokenDivision', 'divideSign',
+                                'texts'];
 
   // Two forms are enough for German and English. A language that needs more
   // brings its own selector in its pack.
@@ -95,6 +96,9 @@
       spokenQuestion: function (a, b) {
         return (a === 1 ? 'ein' : String(a)) + ' mal ' + b;
       },
+      // Digits again, so the engine keeps the stress; only the operator is a word.
+      spokenDivision: function (a, b) { return a + ' geteilt durch ' + b; },
+      divideSign: ':',
       texts: {
         'box.name.0': 'neu',
         'box.name.1': 'geübt',
@@ -216,6 +220,8 @@
       fillerWords: ['and'],
       plural: pluralOneOther,
       spokenQuestion: function (a, b) { return a + ' times ' + b; },
+      spokenDivision: function (a, b) { return a + ' divided by ' + b; },
+      divideSign: '÷',
       texts: {
         'box.name.0': 'new',
         'box.name.1': 'practised',
@@ -698,6 +704,76 @@
     return list;
   }
 
+  // The kinds of exercise. A card mode owns a card set in the profile; MODES
+  // may later hold kinds without cards, so everything that walks over cards
+  // iterates CARD_MODES (intersected with the chosen modes), never MODES.
+  var MODES = ['mul', 'div'];
+  var CARD_MODES = ['mul', 'div'];
+
+  // A broken selection heals to multiplication, the original behaviour — never
+  // to "nothing", which would leave no question to ask. Always a fresh array,
+  // in the order of MODES.
+  function normalizeModes(value) {
+    var modes = [], i;
+    if (Object.prototype.toString.call(value) === '[object Array]') {
+      for (i = 0; i < MODES.length; i++) {
+        if (value.indexOf(MODES[i]) !== -1) modes.push(MODES[i]);
+      }
+    }
+    if (modes.length === 0) return ['mul'];
+    return modes;
+  }
+
+  // The last remaining mode stays on, like the last row.
+  function toggleMode(modes, mode) {
+    var list = normalizeModes(modes), at = list.indexOf(mode), i, out = [];
+    if (MODES.indexOf(mode) === -1) return list;
+    if (at !== -1 && list.length === 1) return list;
+    for (i = 0; i < MODES.length; i++) {
+      if (MODES[i] === mode ? at === -1 : list.indexOf(MODES[i]) !== -1) out.push(MODES[i]);
+    }
+    return out;
+  }
+
+  // The chosen modes that own cards.
+  function chosenCardModes(settings) {
+    var chosen = normalizeModes(settings && settings.modes), out = [], i;
+    for (i = 0; i < CARD_MODES.length; i++) {
+      if (chosen.indexOf(CARD_MODES[i]) !== -1) out.push(CARD_MODES[i]);
+    }
+    return out;
+  }
+
+  function cardsFor(profile, mode) {
+    return (mode === 'div' ? profile.divCards : profile.cards) || {};
+  }
+
+  // One question as the trainer shows it. The division card '6x7' is the
+  // inverse of the multiplication 6 x 7: it asks 42 : 7 and expects 6. `id` is
+  // unique across modes (both modes share the card keys); index.html sorts out
+  // late recognition results by it. `key` stays the card key.
+  function task(mode, key, lang) {
+    var ab = parseCardKey(key), a, b, expected, text, spoken;
+    if (mode === 'div') {
+      a = ab.a * ab.b; b = ab.b; expected = ab.a;
+      text = a + ' ' + locale(lang).divideSign + ' ' + b;
+      spoken = locale(lang).spokenDivision(a, b);
+      return { id: a + ':' + b, mode: 'div', key: key, a: a, b: b,
+               expected: expected, text: text, spoken: spoken };
+    }
+    return { id: key, mode: 'mul', key: key, a: ab.a, b: ab.b, expected: ab.a * ab.b,
+             text: ab.a + ' × ' + ab.b, spoken: spokenQuestion(ab.a, ab.b, lang) };
+  }
+
+  // Whether a task belongs to the current selection: its mode is chosen and
+  // both factors of its card are selected rows. For division the factors are
+  // the result and the divisor, not the dividend.
+  function questionSelected(t, settings) {
+    if (!t || normalizeModes(settings && settings.modes).indexOf(t.mode) === -1) return false;
+    var ab = parseCardKey(t.key);
+    return cardSelected(ab.a, ab.b, settings && settings.rows);
+  }
+
   var DAY_MS = 86400000;
   var REFRESH_INTERVALS_MS = [2 * DAY_MS, 7 * DAY_MS, 30 * DAY_MS];
   var DEFAULT_THRESHOLD_MS = 3000;
@@ -798,6 +874,32 @@
     var pool = filtered.length > 0 ? filtered : learning;
 
     return weightedPick(pool, cards, opts.rng);
+  }
+
+  // The next question across the chosen modes. One mode is drawn with equal
+  // chance; when it has nothing left to ask, the others are tried. Only when
+  // all are finished is there null — or, in free practice, an equal draw over
+  // the selected cards. `recent` is kept apart per mode, because the same card
+  // key means a different question in each mode.
+  function pickQuestion(profile, opts) {
+    var settings = profile.settings || {};
+    var rows = normalizeRows(settings.rows);
+    var left = chosenCardModes(settings), mode, key, at, recent = opts.recent || {};
+    while (left.length > 0) {
+      at = Math.floor(opts.rng() * left.length);
+      if (at >= left.length) at = left.length - 1;
+      mode = left.splice(at, 1)[0];
+      key = pickNext(cardsFor(profile, mode), {
+        now: opts.now, recent: recent[mode] || [], answered: opts.answered,
+        refreshesShown: opts.refreshesShown, rows: rows, rng: opts.rng
+      });
+      if (key !== null) return { mode: mode, key: key, fromFreePlay: false };
+    }
+    if (!opts.freeplay) return null;
+    var modes = chosenCardModes(settings), keys = selectedCardKeys(rows);
+    mode = modes[Math.min(Math.floor(opts.rng() * modes.length), modes.length - 1)];
+    key = keys[Math.min(Math.floor(opts.rng() * keys.length), keys.length - 1)];
+    return { mode: mode, key: key, fromFreePlay: true };
   }
 
   /* ===================================================================
@@ -980,23 +1082,29 @@
   var STORAGE_KEY = 'mathelerner.v1';
   var STATE_VERSION = 1;
   var DEFAULT_SETTINGS = { tts: false, stt: false, thresholdMs: DEFAULT_THRESHOLD_MS,
-                           lang: DEFAULT_LANGUAGE, rows: ALL_ROWS.slice() };
+                           lang: DEFAULT_LANGUAGE, rows: ALL_ROWS.slice(),
+                           modes: ['mul'] };
 
   function defaultState() {
     return { version: STATE_VERSION, activeProfile: null, profiles: {} };
   }
 
   function newProfile(name, now, lang) {
-    var cards = {};
-    for (var i = 0; i < ALL_CARD_KEYS.length; i++) cards[ALL_CARD_KEYS[i]] = newCard();
+    var cards = {}, divCards = {};
+    for (var i = 0; i < ALL_CARD_KEYS.length; i++) {
+      cards[ALL_CARD_KEYS[i]] = newCard();
+      divCards[ALL_CARD_KEYS[i]] = newCard();
+    }
     return {
       name: name,
       created: now,
       settings: { tts: DEFAULT_SETTINGS.tts, stt: DEFAULT_SETTINGS.stt,
                   thresholdMs: DEFAULT_SETTINGS.thresholdMs,
                   lang: LOCALES[lang] ? lang : DEFAULT_LANGUAGE,
-                  rows: normalizeRows(DEFAULT_SETTINGS.rows) },
+                  rows: normalizeRows(DEFAULT_SETTINGS.rows),
+                  modes: normalizeModes(DEFAULT_SETTINGS.modes) },
       cards: cards,
+      divCards: divCards,
       stats: { sessions: 0, totalAnswers: 0 }
     };
   }
@@ -1050,6 +1158,12 @@
         if (validThresholdMs(pr.settings.thresholdMs) === 0) {
           pr.settings.thresholdMs = DEFAULT_THRESHOLD_MS;
         }
+        // Same for the mode selection and the division cards, which older
+        // states do not have: they heal to "multiplication only" and fresh
+        // cards, the existing multiplication cards stay untouched.
+        pr.settings.modes = normalizeModes(pr.settings.modes);
+        if (!pr.divCards || typeof pr.divCards !== 'object') pr.divCards = {};
+        healCards(pr.divCards);
         healCards(pr.cards);
         healthy[ids[i]] = pr;
       }
@@ -1106,11 +1220,21 @@
   // would never reach zero.
   function openCount(profile) {
     var keys = selectedCardKeys(profile.settings && profile.settings.rows), n = 0;
-    for (var i = 0; i < keys.length; i++) {
-      var card = profile.cards[keys[i]];
-      if (card && card.box < BOX_MASTERED) n++;
+    var modes = chosenCardModes(profile.settings);
+    for (var m = 0; m < modes.length; m++) {
+      var cards = cardsFor(profile, modes[m]);
+      for (var i = 0; i < keys.length; i++) {
+        var card = cards[keys[i]];
+        if (card && card.box < BOX_MASTERED) n++;
+      }
     }
     return n;
+  }
+
+  // The denominator of "n of m open": selected cards times chosen card modes.
+  function openTotal(profile) {
+    return selectedCardKeys(profile.settings && profile.settings.rows).length *
+           chosenCardModes(profile.settings).length;
   }
 
   /* ===================================================================
@@ -1129,9 +1253,13 @@
   function boxDistribution(profile) {
     var counts = [0, 0, 0, 0];
     var keys = selectedCardKeys(profile.settings && profile.settings.rows);
-    for (var i = 0; i < keys.length; i++) {
-      var card = profile.cards[keys[i]];
-      if (card) counts[clampBox(card.box)]++;
+    var modes = chosenCardModes(profile.settings);
+    for (var m = 0; m < modes.length; m++) {
+      var cards = cardsFor(profile, modes[m]);
+      for (var i = 0; i < keys.length; i++) {
+        var card = cards[keys[i]];
+        if (card) counts[clampBox(card.box)]++;
+      }
     }
     return counts;
   }
@@ -1175,11 +1303,11 @@
 
   // One card, ready for display: box number, name, whether a refresh is due,
   // and a sentence that states everything worth knowing.
-  function cardView(card, key, now, lang, selected) {
+  function cardView(card, key, now, lang, selected, mode) {
     var ab = parseCardKey(key);
     var box = clampBox(card.box);
     var names = boxNames(lang);
-    var parts = [ab.a + ' × ' + ab.b, t(lang, 'card.box', { name: names[box], box: box })];
+    var parts = [task(mode === 'div' ? 'div' : 'mul', key, lang).text, t(lang, 'card.box', { name: names[box], box: box })];
     var time = timeText(card.bestMs, lang);
     if (time !== null) parts.push(t(lang, 'card.bestTime', { time: time }));
     parts.push(scoreText(card, lang));
@@ -1187,7 +1315,7 @@
     if (refresh !== null) parts.push(refresh);
     if (selected === false) parts.push(t(lang, 'card.resting'));
     return {
-      key: key, a: ab.a, b: ab.b,
+      key: key, mode: mode === 'div' ? 'div' : 'mul', a: ab.a, b: ab.b,
       box: box, name: names[box],
       refreshDue: refreshDue(card, now),
       selected: selected !== false,
@@ -1199,13 +1327,13 @@
   // otherwise tear a hole into the grid. The resting rows stay in the grid as
   // well, marked as unselected: their progress is parked, not lost, and that
   // is worth seeing.
-  function cardViews(profile, now, lang) {
+  function cardViews(profile, now, lang, mode) {
     var list = [], rows = normalizeRows(profile.settings && profile.settings.rows);
     for (var i = 0; i < ALL_CARD_KEYS.length; i++) {
       var key = ALL_CARD_KEYS[i];
       var ab = parseCardKey(key);
-      list.push(cardView(profile.cards[key] || newCard(), key, now, lang,
-                         cardSelected(ab.a, ab.b, rows)));
+      list.push(cardView(cardsFor(profile, mode)[key] || newCard(), key, now, lang,
+                         cardSelected(ab.a, ab.b, rows), mode));
     }
     return list;
   }
@@ -1237,6 +1365,15 @@
     cardSelected: cardSelected,
     selectedCardKeys: selectedCardKeys,
     toggleRow: toggleRow,
+    MODES: MODES,
+    CARD_MODES: CARD_MODES,
+    normalizeModes: normalizeModes,
+    toggleMode: toggleMode,
+    cardsFor: cardsFor,
+    task: task,
+    questionSelected: questionSelected,
+    pickQuestion: pickQuestion,
+    openTotal: openTotal,
     newCard: newCard,
     DAY_MS: DAY_MS,
     REFRESH_INTERVALS_MS: REFRESH_INTERVALS_MS,

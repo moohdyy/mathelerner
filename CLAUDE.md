@@ -9,7 +9,7 @@ Arbeiten am Code wichtig ist und sich nicht aus einer einzelnen Datei ergibt.
 ## Kommandos
 
 ```
-node --test test/*.test.js           # gesamte Suite (aktuell 212 Tests)
+node --test test/*.test.js           # gesamte Suite (aktuell 225 Tests)
 node --test test/parser.test.js      # eine einzelne Datei
 node test/browser/run.js             # die Browser-Prüfungen für index.html
 python3 -m http.server 8000          # zum Ausprobieren, dann http://localhost:8000/
@@ -49,7 +49,7 @@ hineingereicht — `opts.now`, `opts.rng`, das Storage-Objekt mit
 `getItem`/`setItem`. Die Sprache gehört in dieselbe Reihe: sie wird als
 Parameter hineingereicht, `logic.js` liest sie nie selbst aus einem Profil.
 Genau das macht Scheduler, Speicherschicht und Textbildung ohne Browser
-testbar, und genau daran hängen die 212 Tests.
+testbar, und genau daran hängen die 225 Tests.
 
 Die einzige erlaubte Ausnahme ist `typeof self !== 'undefined' ? self : this`
 in der UMD-Hülle. `logic.js` muss außerdem CommonJS-kompatibel bleiben — kein

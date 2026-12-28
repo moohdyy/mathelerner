@@ -239,3 +239,18 @@ test('the open counter names the size of the selection, not a fixed 100', () => 
   assert.strictEqual(ML.t('de', 'trainer.progress', { n: 3, total: 64 }), 'noch 3 von 64 offen');
   assert.strictEqual(ML.t('de', 'stats.open', { n: 3, total: 64 }), 'offen: 3 von 64');
 });
+
+test('counters add up over the chosen card modes', () => {
+  const p = ML.newProfile('Test', NOW);
+  p.divCards['6x7'].box = 3;
+  p.settings.modes = ['mul', 'div'];
+  assert.strictEqual(ML.openCount(p), 199);
+  assert.strictEqual(ML.openTotal(p), 200);
+  assert.deepStrictEqual(ML.boxDistribution(p), [199, 0, 0, 1]);
+  p.settings.modes = ['mul'];
+  assert.strictEqual(ML.openCount(p), 100);
+  assert.strictEqual(ML.openTotal(p), 100);
+  assert.deepStrictEqual(ML.boxDistribution(p), [100, 0, 0, 0]);
+  const v = ML.cardViews(p, NOW, 'de', 'div').find((c) => c.key === '6x7');
+  assert.ok(v.description.startsWith('42 : 7'));
+});

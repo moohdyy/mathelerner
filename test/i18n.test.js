@@ -60,6 +60,8 @@ test('every pack carries every required field', () => {
     assert.strictEqual(typeof pack.spell, 'function');
     assert.strictEqual(typeof pack.plural, 'function');
     assert.strictEqual(typeof pack.spokenQuestion, 'function');
+    assert.strictEqual(typeof pack.spokenDivision, 'function');
+    assert.strictEqual(typeof pack.divideSign, 'string');
     assert.ok(Array.isArray(pack.fillerWords));
   });
 });

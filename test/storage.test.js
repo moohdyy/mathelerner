@@ -274,3 +274,36 @@ test('a missing storage object neither loads nor saves, and does not throw', () 
   assert.deepStrictEqual(ML.loadState(null), ML.defaultState());
   assert.strictEqual(ML.saveState(null, ML.defaultState()), false);
 });
+
+test('a state without the new fields keeps its cards and gains division', () => {
+  const p = ML.newProfile('Old', NOW);
+  delete p.settings.modes;
+  delete p.divCards;
+  p.cards['7x8'].box = 2;
+  const s = fakeStorage({ [ML.STORAGE_KEY]: JSON.stringify(
+    { version: 1, activeProfile: 'p1', profiles: { p1: p } }) });
+  const loaded = ML.loadState(s).profiles.p1;
+  assert.strictEqual(loaded.cards['7x8'].box, 2);
+  assert.deepStrictEqual(loaded.settings.modes, ['mul']);
+  assert.strictEqual(Object.keys(loaded.divCards).length, 100);
+  assert.ok(Object.values(loaded.divCards).every((c) => c.box === 0));
+});
+
+test('damaged division cards heal one by one', () => {
+  const p = ML.newProfile('Dmg', NOW);
+  p.divCards['6x7'].box = 3;
+  p.divCards['2x2'] = null;
+  p.divCards['3x3'] = { box: 'x' };
+  delete p.divCards['4x4'];
+  const load = (profile) => ML.loadState(fakeStorage({ [ML.STORAGE_KEY]: JSON.stringify(
+    { version: 1, activeProfile: 'p1', profiles: { p1: profile } }) })).profiles.p1;
+  const loaded = load(p);
+  assert.strictEqual(loaded.divCards['6x7'].box, 3);
+  for (const k of ['2x2', '3x3', '4x4']) {
+    assert.deepStrictEqual(loaded.divCards[k], ML.newCard());
+  }
+  p.divCards = 'kaputt';
+  const healed = load(p).divCards;
+  assert.strictEqual(Object.keys(healed).length, 100);
+  assert.deepStrictEqual(healed['6x7'], ML.newCard());
+});
