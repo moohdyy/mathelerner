@@ -275,3 +275,105 @@ test('without segments nothing is used up', () => {
   assert.strictEqual(ML.consumedSegments(null, 0), 0);
   assert.strictEqual(ML.consumedSegments(undefined, 0), 0);
 });
+
+/* ---------- the question said again is not the answer ---------- */
+
+// Children repeat the question before they answer. Then a pause, the segment
+// becomes final — and its last number, the second operand, was graded.
+function asked(mode, key, lang = 'de') {
+  const t = ML.task(mode, key, lang);
+  return { expected: t.expected, operands: [t.a, t.b], lang };
+}
+const DIV70 = asked('div', '10x7');       // 70 : 7 = 10
+const DIV42 = asked('div', '6x7');        // 42 : 7 = 6
+
+test('the question said again grades nothing, in any kind of exercise', () => {
+  for (const [text, q] of [
+    ['70 geteilt durch 7', DIV70],
+    ['siebzig geteilt durch sieben', DIV70],
+    ['6 mal 7', asked('mul', '6x7')],
+    ['59 plus 7', asked('add', '59+7')],
+    ['70 divided by 7', asked('div', '10x7', 'en')]
+  ]) {
+    const open = choose([seg(true, text)], q);
+    assert.strictEqual(open.status, 'pending', text);
+    assert.strictEqual(open.value, null, text);
+    assert.strictEqual(open.heard, text);
+    const concluded = choose([seg(false, text)], { ...q, assumeFinal: true });
+    assert.strictEqual(concluded.status, 'none', text);
+    assert.strictEqual(concluded.value, null, text);
+  }
+});
+
+test('the question with its result is graded on the result', () => {
+  for (const [text, q, value] of [
+    ['42 geteilt durch 7 ist 6', DIV42, 6],
+    ['42 geteilt durch 7 ist 5', DIV42, 5],
+    ['6 mal 7 ist 42', asked('mul', '6x7'), 42],
+    ['6 mal 7 ist 41', asked('mul', '6x7'), 41],
+    ['59 plus 7 ist 66', asked('add', '59+7'), 66],
+    ['59 plus 7 ist 65', asked('add', '59+7'), 65]
+  ]) {
+    const out = choose([seg(true, text)], q);
+    assert.strictEqual(out.status, 'value', text);
+    assert.strictEqual(out.value, value, text);
+  }
+});
+
+test('one operand alone is an answer', () => {
+  for (const [text, q, value] of [['7', DIV42, 7], ['42', DIV42, 42],
+    ['7', asked('mul', '6x7'), 7], ['59', asked('add', '59+7'), 59]]) {
+    const out = choose([seg(true, text)], q);
+    assert.strictEqual(out.status, 'value', text);
+    assert.strictEqual(out.value, value, text);
+  }
+});
+
+test('a question that holds its own result still counts as correct', () => {
+  // An error in favour of the child, accepted by the spec.
+  assert.strictEqual(choose([seg(true, '36 geteilt durch 6')], asked('div', '6x6')).value, 6);
+  assert.strictEqual(choose([seg(true, '1 mal 7')], asked('mul', '1x7')).value, 7);
+});
+
+test('an alternative that is only the question is skipped', () => {
+  const right = choose([seg(true, '70 geteilt durch 7', '70 geteilt durch 7 10')], DIV70);
+  assert.strictEqual(right.value, 10);
+  assert.strictEqual(right.alternative, 1);
+  const wrong = choose([seg(true, '70 geteilt durch 7', 'neun')], DIV70);
+  assert.strictEqual(wrong.value, 9);
+  assert.strictEqual(wrong.alternative, 1);
+  assert.strictEqual(
+    choose([seg(true, '70 geteilt durch 7', 'siebzig geteilt durch sieben')], DIV70).status,
+    'pending');
+});
+
+test('the answer in the segment after the question is graded', () => {
+  for (const [question, answer, q, value] of [
+    ['70 geteilt durch 7', 'zehn', DIV70, 10],
+    ['70 geteilt durch 7', 'neun', DIV70, 9],
+    ['6 mal 7', '42', asked('mul', '6x7'), 42],
+    ['59 plus 7', '66', asked('add', '59+7'), 66]
+  ]) {
+    assert.strictEqual(choose([seg(true, question), seg(false, answer)], q).status, 'pending');
+    const out = choose([seg(true, question), seg(true, answer)], q);
+    assert.strictEqual(out.status, 'value', question);
+    assert.strictEqual(out.value, value, question);
+  }
+});
+
+test('without operands nothing changes', () => {
+  for (const operands of [undefined, null, [], [70], 'x']) {
+    assert.strictEqual(
+      choose([seg(true, '70 geteilt durch 7')], { expected: 10, operands }).value, 7);
+  }
+});
+
+test('the outcome says whether something gradable stands there yet', () => {
+  assert.strictEqual(choose([]).gradable, false);
+  assert.strictEqual(choose([seg(true, 'äh')]).gradable, false);
+  assert.strictEqual(choose([seg(false, '4')]).gradable, true);
+  assert.strictEqual(choose([seg(true, '70 geteilt durch 7')], DIV70).gradable, false);
+  assert.strictEqual(choose([seg(false, '70 geteilt durch 7')], DIV70).gradable, false);
+  assert.strictEqual(
+    choose([seg(true, '70 geteilt durch 7'), seg(false, 'zehn')], DIV70).gradable, true);
+});

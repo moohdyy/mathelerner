@@ -1716,6 +1716,8 @@
     function applyResult(assumeFinal) {
       var out = ML.chooseSpokenAnswer(pass.segments, {
         expected: session.expected,
+        // The question said again is not the answer to it.
+        operands: [session.task.a, session.task.b],
         lang: lang(),
         assumeFinal: assumeFinal,
         // Continuously the segments of an utterance already reported on stay
@@ -1728,12 +1730,12 @@
         // the proof the microphone is working — but grade nothing: a prefix of
         // the answer would cost the card a box.
         if (out.heard !== '') micSetEcho(out.heard);
-        // Nothing numeric stands there yet — a hesitation like „Äh“, which the
-        // recogniser may well have finalised already. The end of speaking it
-        // marked is not the end of the answer; left standing, the answer that
-        // follows would be timed from the end of the hesitation. The next
-        // result marks it afresh.
-        if (ML.parseNumber(out.heard, lang()) === null) stt.spokeEndAt = 0;
+        // No answer stands there yet — a hesitation like „Äh“ or the question
+        // said again, which the recogniser may well have finalised already. The
+        // end of speaking it marked is not the end of the answer; left standing,
+        // the answer that follows would be timed from there. The next result
+        // marks it afresh.
+        if (!out.gradable) stt.spokeEndAt = 0;
         return out.status;
       }
       mic.speaking = false;

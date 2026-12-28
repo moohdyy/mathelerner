@@ -151,7 +151,7 @@ node --test test/*.test.js
 node test/browser/run.js
 ```
 
-Die 238 Tests der ersten Zeile decken ab: Zahlenparser in beiden Sprachen,
+Die 246 Tests der ersten Zeile decken ab: Zahlenparser in beiden Sprachen,
 Sprachpakete und Übersetzer, Scheduler, die zweistufige Zeitanzeige, Speicherschicht, der
 Anzeigezustand des Mikrofons, die Auswahl des gewerteten Werts aus einem
 Erkennungsergebnis, die Auswahl der Zahlenreihen und Übungsarten, die

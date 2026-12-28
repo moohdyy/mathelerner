@@ -130,9 +130,12 @@ Schlüssel der übergebenen Karten, Divisionskarten darin würden sich mischen.
 - Plus hat keine Frist, also ruft niemand `settleForDeadline()`. Eine
   verschluckte Antwort meldet die Nachfrist nach dem Sprechende
   („Nicht verstanden — bitte nochmal“); getippt werden kann immer.
-- Bei `36 : 6` gilt die nachgesprochene Aufgabe als richtig, weil die 6 darin
-  vorkommt. Das ist bei `1 × 7` heute schon so und wird hingenommen: Der Fehler
-  geht zugunsten des Kindes.
+- Die nachgesprochene Aufgabe ist keine Antwort: Besteht das Gehörte genau aus
+  den beiden Zahlen der Aufgabe, wird nichts gewertet und weiter zugehört.
+  Sonst fiele die Karte bei „70 geteilt durch 7“ auf Box 0.
+- Ausnahme: Kommt das Ergebnis in der Aufgabe selbst vor (`36 : 6`, `1 × 7`),
+  gilt das Nachsprechen als richtig. Das wird hingenommen: Dieser Fehler geht
+  zugunsten des Kindes.
 - Divisionsergebnisse sind kurze Wörter, die Chrome öfter verschluckt. Die
   vorhandenen Schutzregeln gelten unverändert; mit echtem Mikrofon nachprüfen.
 

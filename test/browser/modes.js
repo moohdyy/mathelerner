@@ -303,4 +303,43 @@ app.openMenu();
 }
 app.closeMenu();
 
+/* ---- the question said again before the answer ---- */
+async function speakLevel(ms) {
+  probe.level = 0.5;
+  await sleep(ms);
+  probe.level = 0.0;
+  await sleep(700);                                // hang time 400 ms + slack
+}
+app.setModes(['div']);
+do app.nextQuestion();                             // one that does not hold its result
+while ([app.session.task.a, app.session.task.b].includes(app.session.expected));
+app.setSttActive(true);
+await sleep(400);
+app.session.startedAt = Date.now();
+app.rearmDeadline();
+{
+  const task = app.session.task, expected = app.session.expected;
+  Object.assign(cards('div')[task.key], { box: 1 });
+  const before = snapshot(), from = lines.length, start = app.session.startedAt;
+  await speakLevel(300);
+  probe.rec._say([task.spoken], true);
+  await sleep(800);
+  const untouched = snapshot() === before && app.session.currentKey === task.id
+    && !app.session.awaitingAck && !lines.slice(from).some(l => l.includes('graded:'));
+  check('the question said again grades nothing', untouched,
+        task.spoken + ': ' + lines.slice(from).join(' / '));
+  const answerFrom = Date.now() - start;
+  await speakLevel(300);
+  probe.rec._say([String(expected)], true);
+  await sleep(50);
+  const graded = /graded: (\d+) .*, (\d+) ms of/.exec(
+    lines.slice(from).filter(l => l.includes('graded:')).pop() || '');
+  check('the answer after it is graded, timed from its own end',
+        graded && +graded[1] === expected && +graded[2] > answerFrom
+          && cards('div')[task.key].box === 2,
+        (graded && graded[0]) + ', answer began at ' + answerFrom + ' ms, box '
+          + cards('div')[task.key].box);
+}
+app.setSttActive(false);
+
 return { checks };

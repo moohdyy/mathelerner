@@ -13,7 +13,7 @@
      place it is written down; the menu reads it from here. Every commit that
      touches index.html or logic.js raises it exactly once — patch for fixes,
      minor for new behaviour. See CLAUDE.md. */
-  var VERSION = '1.2.1';
+  var VERSION = '1.2.2';
 
   /* ===================================================================
      Section 0 — languages
@@ -515,6 +515,15 @@
     return texts;
   }
 
+  // Is this only the question said again? Exactly its two operands, in order.
+  // When one of them is the expected value (36 : 6) it still counts as the
+  // answer: that error favours the child.
+  function isQuestionOnly(numbers, operands, expected) {
+    return !!operands && operands.length === 2 && numbers.length === 2 &&
+           numbers[0] === operands[0] && numbers[1] === operands[1] &&
+           numbers.indexOf(expected) === -1;
+  }
+
   // Which value out of a recognition result is graded — and whether anything
   // may be graded at all yet. This decision used to sit in the event handler,
   // where it was neither testable nor visible. It is one of the two places
@@ -526,9 +535,15 @@
   //
   // Three outcomes:
   //   'pending' — the utterance is not finished; grade nothing, show `heard`.
-  //   'none'    — it is concluded (assumeFinal) and holds no number; ask
+  //   'none'    — it is concluded (assumeFinal) and holds no answer; ask
   //               again, grade nothing.
   //   'value'   — `value` is the answer, `text` the wording it came from.
+  // `gradable` says whether `heard` holds an answer so far — false for a
+  // hesitation and for the question said again.
+  //
+  // `operands` are the two numbers of the question, optional. An utterance that
+  // holds just them is the child repeating the question before it answers:
+  // graded, "70 geteilt durch 7" would throw the card onto box 0.
   //
   // `assumeFinal` treats every segment as finished. The end of a listening
   // pass uses it: some engines end without ever setting isFinal, and then this
@@ -545,7 +560,8 @@
       ? Math.floor(o.from)
       : 0;
     var list = (segments || []).slice(from);
-    var out = { status: 'pending', value: null, alternative: 0, text: '', heard: '' };
+    var out = { status: 'pending', value: null, alternative: 0, text: '', heard: '',
+                gradable: false };
     if (list.length === 0) return out;
 
     // Rank 0 of every segment, joined: what the recogniser currently holds.
@@ -556,6 +572,8 @@
       if (texts.length > 0) heard.push(texts[0]);
     }
     out.heard = heard.join(' ');
+    var soFar = parseNumbers(out.heard, o.lang);
+    out.gradable = soFar.length > 0 && !isQuestionOnly(soFar, o.operands, o.expected);
 
     // As long as the last segment is still running, the child is still
     // speaking — and a prefix of the answer must never be graded. "4" stands
@@ -592,7 +610,9 @@
       }
       var text = parts.join(' ');
       var numbers = parseNumbers(text, o.lang);
-      if (numbers.length > 0) candidates.push({ rank: r, text: text, numbers: numbers });
+      if (numbers.length > 0 && !isQuestionOnly(numbers, o.operands, o.expected)) {
+        candidates.push({ rank: r, text: text, numbers: numbers });
+      }
     }
     if (candidates.length === 0) { out.status = noNumber; return out; }
 
