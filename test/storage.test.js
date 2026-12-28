@@ -326,3 +326,28 @@ test('an array in place of a card set is not taken for one', () => {
   p.cards = [];
   assert.deepStrictEqual(load(p).profiles, {}, 'like a profile without cards');
 });
+
+test('missing or broken practice and addition ranges heal without touching the cards', () => {
+  const load = (mutate) => {
+    const p = ML.newProfile('Add', NOW);
+    p.cards['7x8'].box = 2;
+    p.divCards['6x7'].box = 1;
+    mutate(p);
+    return ML.loadState(fakeStorage({ [ML.STORAGE_KEY]: JSON.stringify(
+      { version: 1, activeProfile: 'p1', profiles: { p1: p } }) })).profiles.p1;
+  };
+  const fresh = { add: { day: '', answered: 0, correct: 0 } };
+  for (const bad of [undefined, null, { add: 'x' }, { add: { day: 5, answered: NaN } }]) {
+    const p = load((q) => { if (bad === undefined) delete q.practice; else q.practice = bad; });
+    assert.deepStrictEqual(p.practice, fresh);
+    assert.strictEqual(p.cards['7x8'].box, 2);
+    assert.strictEqual(p.divCards['6x7'].box, 1);
+  }
+  const kept = { add: { day: '2026-12-28', answered: 7, correct: 5 } };
+  assert.deepStrictEqual(load((q) => { q.practice = kept; }).practice, kept);
+  assert.deepStrictEqual(load((q) => { q.settings.addRanges = [1000]; }).settings.addRanges,
+    [20, 100]);
+  assert.deepStrictEqual(load((q) => { delete q.settings.addRanges; }).settings.addRanges,
+    [20, 100]);
+  assert.deepStrictEqual(load((q) => { q.settings.addRanges = [100]; }).settings.addRanges, [100]);
+});

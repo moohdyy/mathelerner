@@ -92,3 +92,80 @@ test('a task is selected by mode and by both card factors', () => {
   assert.strictEqual(ML.questionSelected(ML.task('div', '6x8', 'de'), s), false);
   assert.strictEqual(ML.questionSelected(ML.task('div', '8x6', 'de'), s), false);
 });
+
+test('sums stay inside the chosen ranges and no summand is below one', () => {
+  for (const [ranges, lo, hi] of [[[20], 2, 20], [[100], 21, 100], [[20, 100], 2, 100]]) {
+    let min = Infinity, max = 0, small = 0;
+    for (let i = 0; i < 5000; i++) {
+      const t = ML.task('add', ML.pickAddition({ ranges, recent: [], rng: Math.random }), 'de');
+      assert.ok(t.a >= 1 && t.b >= 1);
+      assert.strictEqual(t.expected, t.a + t.b);
+      min = Math.min(min, t.expected); max = Math.max(max, t.expected);
+      if (t.expected <= 20) small++;
+    }
+    assert.strictEqual(min, lo);
+    assert.strictEqual(max, hi);
+    if (ranges.length === 2) assert.ok(small > 2000 && small < 3000, 'both ranges equally often');
+  }
+});
+test('a recent addition is not repeated', () => {
+  const rolls = [0, 0, 0, 0, 0.5, 0.5];      // range, sum, summand: 1+1, then another
+  const key = ML.pickAddition({ ranges: [20], recent: ['1+1'], rng: () => rolls.shift() });
+  assert.notStrictEqual(key, '1+1');
+});
+test('a stuck rng still yields a question', () => {
+  assert.strictEqual(ML.pickAddition({ ranges: [20], recent: ['1+1'], rng: () => 0 }), '1+1');
+});
+test('an addition task reads as a sum', () => {
+  assert.deepStrictEqual(ML.task('add', '47+38', 'de'),
+    { id: '47+38', mode: 'add', key: '47+38', a: 47, b: 38, expected: 85,
+      text: '47 + 38', spoken: '47 plus 38' });
+  assert.strictEqual(ML.task('add', '47+38', 'en').spoken, '47 plus 38');
+});
+test('addition ranges heal to both and the last one stays on', () => {
+  for (const v of [undefined, null, [], [1000], 'x', {}]) {
+    assert.deepStrictEqual(ML.normalizeAddRanges(v), [20, 100]);
+  }
+  assert.deepStrictEqual(ML.normalizeAddRanges([100, 20, 100]), [20, 100]);
+  assert.deepStrictEqual(ML.toggleAddRange([20, 100], 20), [100]);
+  assert.deepStrictEqual(ML.toggleAddRange([100], 100), [100]);
+  assert.deepStrictEqual(ML.toggleAddRange([100], 20), [20, 100]);
+  assert.strictEqual(ML.addRangeOf(20), 20);
+  assert.strictEqual(ML.addRangeOf(21), 100);
+});
+test('an addition is selected by mode and by the range of its sum', () => {
+  const s = { modes: ['add'], addRanges: [20] };
+  assert.strictEqual(ML.questionSelected(ML.task('add', '9+11', 'de'), s), true);
+  assert.strictEqual(ML.questionSelected(ML.task('add', '9+12', 'de'), s), false);
+  assert.strictEqual(ML.questionSelected(ML.task('add', '9+11', 'de'),
+    { modes: ['mul'], addRanges: [20] }), false);
+});
+test('three modes mix about equally', () => {
+  const r = draw(profile(['mul', 'div', 'add']), {}, 3000);
+  for (const m of ['mul', 'div', 'add']) {
+    const n = r.filter((q) => q.mode === m).length;
+    assert.ok(n > 800 && n < 1200, m + ': ' + n);
+  }
+});
+test('with plus chosen the questions never run out', () => {
+  const p = profile(['mul', 'add']);
+  master(p.cards);
+  const r = draw(p, { recent: { mul: [] } });
+  assert.ok(r.every((q) => q !== null && q.mode === 'add' && q.fromFreePlay === false));
+  assert.ok(r.every((q) => ML.questionSelected(ML.task('add', q.key, 'de'), p.settings)));
+});
+test('counters ignore plus', () => {
+  assert.strictEqual(ML.openTotal(profile(['mul', 'add'])), 100);
+  const only = profile(['add']);
+  assert.strictEqual(ML.openCount(only), 0);
+  assert.strictEqual(ML.openTotal(only), 0);
+});
+test('the daily counter starts over on a new day', () => {
+  const e = ML.countPractice({ day: '2026-12-28', answered: 4, correct: 3 },
+                             { day: '2026-12-28', correct: false });
+  assert.deepStrictEqual(e, { day: '2026-12-28', answered: 5, correct: 3 });
+  assert.deepStrictEqual(ML.practiceToday(e, '2026-12-29'), { answered: 0, correct: 0 });
+  assert.deepStrictEqual(ML.practiceToday(e, '2026-12-28'), { answered: 5, correct: 3 });
+  assert.deepStrictEqual(ML.countPractice(e, { day: '2026-12-29', correct: true }),
+                         { day: '2026-12-29', answered: 1, correct: 1 });
+});

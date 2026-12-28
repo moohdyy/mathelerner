@@ -13,7 +13,7 @@
      place it is written down; the menu reads it from here. Every commit that
      touches index.html or logic.js raises it exactly once — patch for fixes,
      minor for new behaviour. See CLAUDE.md. */
-  var VERSION = '1.1.1';
+  var VERSION = '1.1.2';
 
   /* ===================================================================
      Section 0 — languages
@@ -36,7 +36,7 @@
 
   var REQUIRED_LOCALE_FIELDS = ['id', 'label', 'htmlLang', 'speechLang', 'decimal',
                                 'spell', 'extraWords', 'fillerWords', 'plural',
-                                'spokenQuestion', 'spokenDivision', 'divideSign',
+                                'spokenQuestion', 'spokenDivision', 'spokenAddition', 'divideSign',
                                 'texts'];
 
   // Two forms are enough for German and English. A language that needs more
@@ -98,6 +98,7 @@
       },
       // Digits again, so the engine keeps the stress; only the operator is a word.
       spokenDivision: function (a, b) { return a + ' geteilt durch ' + b; },
+      spokenAddition: function (a, b) { return a + ' plus ' + b; },
       divideSign: ':',
       texts: {
         'box.name.0': 'neu',
@@ -228,6 +229,7 @@
       plural: pluralOneOther,
       spokenQuestion: function (a, b) { return a + ' times ' + b; },
       spokenDivision: function (a, b) { return a + ' divided by ' + b; },
+      spokenAddition: function (a, b) { return a + ' plus ' + b; },
       divideSign: '÷',
       texts: {
         'box.name.0': 'new',
@@ -721,7 +723,7 @@
   // The kinds of exercise. A card mode owns a card set in the profile; MODES
   // may later hold kinds without cards, so everything that walks over cards
   // iterates CARD_MODES (intersected with the chosen modes), never MODES.
-  var MODES = ['mul', 'div'];
+  var MODES = ['mul', 'div', 'add'];
   var CARD_MODES = ['mul', 'div'];
 
   // A broken selection heals to multiplication, the original behaviour — never
@@ -749,6 +751,58 @@
     return out;
   }
 
+  // The number ranges of addition: sums up to 20, and sums above 20 up to 100.
+  // A sum belongs to exactly one range, so the ranges can be combined freely.
+  var ADD_RANGES = [20, 100];
+
+  function addRangeOf(sum) { return sum <= 20 ? 20 : 100; }
+
+  // A broken selection heals to both ranges, never to "nothing". Always a
+  // fresh array, in ascending order.
+  function normalizeAddRanges(value) {
+    var out = [], i;
+    if (Object.prototype.toString.call(value) === '[object Array]') {
+      for (i = 0; i < ADD_RANGES.length; i++) {
+        if (value.indexOf(ADD_RANGES[i]) !== -1) out.push(ADD_RANGES[i]);
+      }
+    }
+    return out.length === 0 ? ADD_RANGES.slice() : out;
+  }
+
+  // The last remaining range stays on, like the last row.
+  function toggleAddRange(ranges, n) {
+    var list = normalizeAddRanges(ranges), at = list.indexOf(Number(n)), i, out = [];
+    if (ADD_RANGES.indexOf(Number(n)) === -1) return list;
+    if (at !== -1 && list.length === 1) return list;
+    for (i = 0; i < ADD_RANGES.length; i++) {
+      if (ADD_RANGES[i] === Number(n) ? at === -1 : list.indexOf(ADD_RANGES[i]) !== -1) {
+        out.push(ADD_RANGES[i]);
+      }
+    }
+    return out;
+  }
+
+  // An addition such as '47+38'. Three rng calls per attempt: the range, the
+  // sum within it, the first summand from [1, sum - 1] — so neither summand is
+  // ever 0. The range is drawn first so that both ranges come up equally often
+  // although the small one holds far fewer sums. Recent questions are avoided
+  // for a limited number of attempts; a stuck rng then still yields a question.
+  function pickAddition(opts) {
+    var ranges = normalizeAddRanges(opts.ranges), recent = opts.recent || [];
+    var key = null, tries, r, lo, hi, sum, a;
+    function draw(n) { return Math.min(Math.floor(opts.rng() * n), n - 1); }
+    for (tries = 0; tries < 20; tries++) {
+      r = ranges[draw(ranges.length)];
+      lo = r === 20 ? 2 : 21;
+      hi = r;
+      sum = lo + draw(hi - lo + 1);
+      a = 1 + draw(sum - 1);
+      key = a + '+' + (sum - a);
+      if (recent.indexOf(key) === -1) return key;
+    }
+    return key;
+  }
+
   // The chosen modes that own cards.
   function chosenCardModes(settings) {
     var chosen = normalizeModes(settings && settings.modes), out = [], i;
@@ -767,7 +821,14 @@
   // unique across modes (both modes share the card keys); index.html sorts out
   // late recognition results by it. `key` stays the card key.
   function task(mode, key, lang) {
-    var ab = parseCardKey(key), a, b, expected, text, spoken;
+    var ab, a, b, expected, text, spoken, parts;
+    if (mode === 'add') {
+      parts = key.split('+');
+      a = Number(parts[0]); b = Number(parts[1]);
+      return { id: key, mode: 'add', key: key, a: a, b: b, expected: a + b,
+               text: a + ' + ' + b, spoken: locale(lang).spokenAddition(a, b) };
+    }
+    ab = parseCardKey(key);
     if (mode === 'div') {
       a = ab.a * ab.b; b = ab.b; expected = ab.a;
       text = a + ' ' + locale(lang).divideSign + ' ' + b;
@@ -784,6 +845,9 @@
   // the result and the divisor, not the dividend.
   function questionSelected(t, settings) {
     if (!t || normalizeModes(settings && settings.modes).indexOf(t.mode) === -1) return false;
+    if (t.mode === 'add') {
+      return normalizeAddRanges(settings && settings.addRanges).indexOf(addRangeOf(t.expected)) !== -1;
+    }
     var ab = parseCardKey(t.key);
     return cardSelected(ab.a, ab.b, settings && settings.rows);
   }
@@ -898,11 +962,21 @@
   function pickQuestion(profile, opts) {
     var settings = profile.settings || {};
     var rows = normalizeRows(settings.rows);
-    var left = chosenCardModes(settings), mode, key, at, recent = opts.recent || {};
+    var chosen = normalizeModes(settings.modes), left = [], mode, key, at, i;
+    var recent = opts.recent || {};
+    // Addition owns no cards and always has something to ask, so it is drawn
+    // like a card mode but can never run dry.
+    for (i = 0; i < MODES.length; i++) {
+      if (chosen.indexOf(MODES[i]) !== -1) left.push(MODES[i]);
+    }
     while (left.length > 0) {
       at = Math.floor(opts.rng() * left.length);
       if (at >= left.length) at = left.length - 1;
       mode = left.splice(at, 1)[0];
+      if (mode === 'add') {
+        return { mode: 'add', key: pickAddition({ ranges: settings.addRanges,
+          recent: recent.add || [], rng: opts.rng }), fromFreePlay: false };
+      }
       key = pickNext(cardsFor(profile, mode), {
         now: opts.now, recent: recent[mode] || [], answered: opts.answered,
         refreshesShown: opts.refreshesShown, rows: rows, rng: opts.rng
@@ -1097,10 +1171,36 @@
   var STATE_VERSION = 1;
   var DEFAULT_SETTINGS = { tts: false, stt: false, thresholdMs: DEFAULT_THRESHOLD_MS,
                            lang: DEFAULT_LANGUAGE, rows: ALL_ROWS.slice(),
-                           modes: ['mul'] };
+                           modes: ['mul'], addRanges: ADD_RANGES.slice() };
 
   function defaultState() {
     return { version: STATE_VERSION, activeProfile: null, profiles: {} };
+  }
+
+  // The daily counter of addition, which has no cards: only the day and two
+  // tallies. `day` arrives as a string parameter — logic.js never reads a clock.
+  function newPractice() { return { add: { day: '', answered: 0, correct: 0 } }; }
+
+  function validCount(n) { return typeof n === 'number' && isFinite(n) && n >= 0 && n % 1 === 0; }
+
+  function usablePracticeEntry(e) {
+    return !!e && typeof e === 'object' && typeof e.day === 'string' &&
+           validCount(e.answered) && validCount(e.correct);
+  }
+
+  // Returns a new entry; an entry from another day starts over at zero.
+  function countPractice(entry, opts) {
+    var same = usablePracticeEntry(entry) && entry.day === opts.day;
+    return { day: opts.day,
+             answered: (same ? entry.answered : 0) + 1,
+             correct: (same ? entry.correct : 0) + (opts.correct ? 1 : 0) };
+  }
+
+  function practiceToday(entry, day) {
+    if (usablePracticeEntry(entry) && entry.day === day) {
+      return { answered: entry.answered, correct: entry.correct };
+    }
+    return { answered: 0, correct: 0 };
   }
 
   function newProfile(name, now, lang) {
@@ -1116,9 +1216,11 @@
                   thresholdMs: DEFAULT_SETTINGS.thresholdMs,
                   lang: LOCALES[lang] ? lang : DEFAULT_LANGUAGE,
                   rows: normalizeRows(DEFAULT_SETTINGS.rows),
-                  modes: normalizeModes(DEFAULT_SETTINGS.modes) },
+                  modes: normalizeModes(DEFAULT_SETTINGS.modes),
+                  addRanges: normalizeAddRanges(DEFAULT_SETTINGS.addRanges) },
       cards: cards,
       divCards: divCards,
+      practice: newPractice(),
       stats: { sessions: 0, totalAnswers: 0 }
     };
   }
@@ -1183,6 +1285,11 @@
         // cards, the existing multiplication cards stay untouched.
         pr.settings.modes = normalizeModes(pr.settings.modes);
         if (!isCardSet(pr.divCards)) pr.divCards = {};
+        pr.settings.addRanges = normalizeAddRanges(pr.settings.addRanges);
+        if (!pr.practice || typeof pr.practice !== 'object' || Array.isArray(pr.practice)) {
+          pr.practice = newPractice();
+        }
+        if (!usablePracticeEntry(pr.practice.add)) pr.practice.add = newPractice().add;
         healCards(pr.divCards);
         healCards(pr.cards);
         healthy[ids[i]] = pr;
@@ -1390,6 +1497,13 @@
     CARD_MODES: CARD_MODES,
     normalizeModes: normalizeModes,
     toggleMode: toggleMode,
+    ADD_RANGES: ADD_RANGES,
+    addRangeOf: addRangeOf,
+    normalizeAddRanges: normalizeAddRanges,
+    toggleAddRange: toggleAddRange,
+    pickAddition: pickAddition,
+    countPractice: countPractice,
+    practiceToday: practiceToday,
     chosenCardModes: chosenCardModes,
     cardsFor: cardsFor,
     task: task,
