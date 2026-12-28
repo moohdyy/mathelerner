@@ -83,12 +83,12 @@ In `test/progress.test.js`:
 
 In `test/i18n.test.js`: `spokenDivision` und `divideSign` je Paket als vorhanden prüfen.
 
-- [ ] **Step 2: Fehlschlag sehen** — `node --test test/*.test.js`, erwartet: die neuen Tests scheitern, die alten 210 bestehen.
+- [ ] **Step 2: Fehlschlag sehen** — `node --test test/*.test.js`, erwartet: die neuen Tests scheitern, die alten 212 bestehen.
 - [ ] **Step 3: Umsetzen**
   - Pakete: `divideSign` (`':'` / `'÷'`), `spokenDivision(a, b)`; beide in `REQUIRED_LOCALE_FIELDS`. `spokenQuestion` bleibt unverändert.
   - `loadState`: `divCards` neu aufbauen über `ALL_CARD_KEYS`; eine Karte gilt als heil, wenn sie ein Objekt mit ganzzahliger `box` von 0 bis 3 ist, sonst `newCard()`.
   - `openCount`, `boxDistribution`, `cardViews`: Karten über `cardsFor(profile, normalizeMode(settings.mode))`.
-  - `VERSION = '1.0.9'`.
+  - `VERSION = '1.0.10'`.
 - [ ] **Step 4: Beide Suiten grün**
 - [ ] **Step 5: Commit** — `Division als eigener Kartensatz in der Logik`
 
