@@ -129,7 +129,7 @@ In `test/i18n.test.js`: `spokenDivision` und `divideSign` je Paket als vorhanden
   - `'the done screen gives way when a mode is added'`: ausgewählte Mal-Karten auf Box 3 mit `due` in der Zukunft, Fertig-Bildschirm, Geteilt dazu, schließen. `#done` verborgen, `currentKey` nicht `null`.
   - `'a change during a reading reads only the new question'`: `__probe.holdSpeech`, Menü auf, wechseln, schließen. `__probe.spoken` endet mit `session.task.spoken`, `startedAt === 0` bis `_finishSpeech()`.
   - `'the last mode cannot be switched off'`: Klick auf den einzigen aktiven Knopf → Auswahl unverändert, `#modes-note` sichtbar.
-  - `'one grid per chosen card mode'`: bei beiden Arten zwei Raster mit je 100 Zellen, bei einer Art eines; ein Tipp auf eine Divisionszelle nennt sie in `#card-detail`.
+  - `'one grid per chosen card mode'`: bei beiden Arten zwei Raster mit je 100 Zellen, bei einer Art eines; ein Tipp auf eine Divisionszelle nennt sie in der `.card-detail` ihres Rasters.
 
 - [ ] **Step 2: Fehlschlag sehen** — `node test/browser/run.js`
 - [ ] **Step 3: Aufgabenfluss umstellen**
@@ -211,7 +211,7 @@ Dazu:
   - `test/storage.test.js`: Fehlendes oder kaputtes `practice` (`null`, `{ add: 'x' }`, `{ add: { day: 5, answered: NaN } }`) heilt auf `{ add: { day: '', answered: 0, correct: 0 } }`; `addRanges: [1000]` heilt auf `[20, 100]`; `cards` und `divCards` bleiben dabei unverändert.
 
 - [ ] **Step 2: Fehlschlag sehen**
-- [ ] **Step 3: Umsetzen** — je Versuch drei `rng()`-Aufrufe: Abschnitt, Summe, erster Summand aus `[1, Summe − 1]`; höchstens 20 Versuche gegen `recent`, danach den letzten nehmen. Paketfeld `spokenAddition(a, b)`, auch in `REQUIRED_LOCALE_FIELDS`. `VERSION = '1.1.1'`.
+- [ ] **Step 3: Umsetzen** — je Versuch drei `rng()`-Aufrufe: Abschnitt, Summe, erster Summand aus `[1, Summe − 1]`; höchstens 20 Versuche gegen `recent`, danach den letzten nehmen. Paketfeld `spokenAddition(a, b)`, auch in `REQUIRED_LOCALE_FIELDS`. `VERSION = '1.1.2'`.
 - [ ] **Step 4: Beide Suiten grün.** Das Menü bietet „Plus“ noch nicht an.
 - [ ] **Step 5: Commit** — `Additionsaufgaben und Tageszähler in der Logik`
 
