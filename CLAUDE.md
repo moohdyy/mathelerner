@@ -333,8 +333,15 @@ sind mehrfach falsch umgesetzt worden:
   wird bei jeder Antwort und jedem Zeichnen neu gefragt — die Seite kann über
   Mitternacht offen bleiben; `toISOString()` wäre UTC.
 - **Plus hat keine Uhr.** `clockRunning()` ist dort `false`, auch mit Mikrofon;
-  damit laufen weder Balken noch Gesamtfrist, und `#timerbar` ist verborgen. Eine
-  verschluckte Antwort meldet allein die Nachfrist nach dem Sprechende.
+  damit laufen weder Balken noch Gesamtfrist. `#timerbar` ist dort nur unsichtbar
+  (`#trainer.no-clock`, `visibility`), nicht `hidden` — sonst springt in der
+  Mischung die Aufgabe. Eine verschluckte Antwort meldet allein die Nachfrist
+  nach dem Sprechende.
+- **Stille bei Plus ist kein Mikrofonfehler.** Ohne Uhr darf ein Kind beliebig
+  lange überlegen. `no-speech` und ein Watchdog-Schlag auf einen begonnenen
+  Durchgang zählen dort nicht in `stt.consecutiveErrors`; gezählt schalteten
+  fünf davon ein gesundes Mikrofon ab. Ein ausbleibender Start, `network` und
+  `audio-capture` zählen überall. Einschalten setzt den Zähler zurück.
 - **Eine Auswahländerung wertet keine Karte und stellt die Uhr nicht.** Das gilt
   für Zahlenreihen (`setRows`), Übungsarten (`setModes`) und die Zahlenräume von
   Plus (`setAddRanges`).

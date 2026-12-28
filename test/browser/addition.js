@@ -13,6 +13,10 @@ const counted = () => {
 const modeButton = (mode) => byId('mode-picker').querySelector(`button[data-mode="${mode}"]`);
 const rangeButton = (n) => byId('range-picker').querySelector(`button[data-range="${n}"]`);
 
+// Seen by the child: laid out AND painted. On plus the bar keeps its place.
+const barShown = () => byId('timerbar').offsetParent !== null
+  && getComputedStyle(byId('timer-track')).visibility === 'visible';
+
 // One utterance at the level detector: loud, then quiet long enough for the
 // hang time to elapse.
 async function speakLevel(ms) {
@@ -59,7 +63,7 @@ app.nextQuestion();
   byId('confirm').click();
 
   const id = app.session.task.id, still = app.clockRunning();
-  const barHidden = byId('timerbar').offsetParent === null;
+  const barHidden = !barShown();
   await sleep(3400);                             // longer than the overall deadline
   const same = app.session.task.id === id && !app.session.awaitingAck;
   app.submitAnswer(app.session.expected);        // measured by itself: 3400 ms
@@ -72,17 +76,44 @@ app.nextQuestion();
 
   app.setModes(['mul', 'add']);
   const drawn = drawUntil('mul');
-  const runs = app.clockRunning(), barShown = byId('timerbar').offsetParent !== null;
+  const runs = app.clockRunning(), barOnCard = barShown();
   const both = byId('progress').textContent;
   drawUntil('add');
   check('plus has no clock, a card question in the mix has one',
-        !still && barHidden && same && drawn && runs && barShown
-          && !app.clockRunning() && byId('timerbar').offsetParent === null,
+        !still && barHidden && same && drawn && runs && barOnCard
+          && !app.clockRunning() && !barShown(),
         `plus: clock=${still} bar hidden=${barHidden} same=${same};`
-          + ` times: clock=${runs} bar shown=${barShown}`);
+          + ` times: clock=${runs} bar shown=${barOnCard}`);
   check('the line joins cards and plus',
         both === app.t('trainer.progress', { n: ML.openCount(app.profile()), total: 100 })
           + ' · ' + app.t('practice.today', { n: 3, correct: 2 }), both);
+}
+
+/* ---- the content stays where it is ---- */
+{
+  const at = () => ['question', 'answer', 'confirm']
+    .map((id) => Math.round(byId(id).getBoundingClientRect().top)).join();
+  const seen = [];
+  for (const mode of ['mul', 'add', 'mul', 'add']) { drawUntil(mode); seen.push(at()); }
+  check('the question does not move between a card question and plus',
+        new Set(seen).size === 1, seen.join(' → '));
+
+  // Whatever phase the bar is in, on plus it says nothing.
+  const phases = [], bar = byId('timerbar');
+  for (const phase of ['idle', 'fast', 'grace']) {
+    bar.className = phase;
+    phases.push(phase + '=' + barShown());
+  }
+  bar.className = 'idle';
+  app.submitAnswer(app.session.expected + 1, 500);
+  phases.push('mistake=' + barShown());
+  inMenu(() => {});
+  phases.push('after the menu=' + barShown());
+  byId('confirm').click();
+  check('the bar stays invisible on plus in every phase', !phases.join().includes('true'),
+        phases.join());
+  // Only the counter of this block; the checks below go on from 3 answers.
+  Object.assign(app.profile().practice.add, { answered: 3, correct: 2 });
 }
 
 /* ---- the page stays open past midnight ---- */
@@ -124,7 +155,95 @@ await sleep(300);
           && counted() === '{"answered":4,"correct":3}' && snapshot() === cards,
         asked + '; kept=' + kept + '; ' + counted());
 }
+
+/* ---- thinking for long is no broken microphone ---- */
+// What Chrome sends after a while without speech, or when something is broken.
+async function failPass(error) {
+  const rec = probe.rec;
+  rec._fire('error', { error });
+  rec._live = false;
+  rec._fire('end');
+  await sleep(30);                               // the next pass starts
+}
+{
+  const id = app.session.task.id, before = counted();
+  for (let i = 0; i < 6; i++) await failPass('no-speech');
+  check('six silences on plus leave the microphone on',
+        app.stt.active && app.stt.started && app.session.task.id === id && counted() === before
+          && byId('feedback').textContent === app.t('mic.nothingHeardRetry'),
+        'active=' + app.stt.active + ': ' + byId('feedback').textContent);
+  app.setSttActive(true);
+
+  app.stt.consecutiveErrors = 4;                 // one more would switch it off
+  const quiet = probe.rec;
+  app.startListening();
+  await sleep(20500);                            // longer than STT_ALIVE_TIMEOUT_MS
+  check('a watchdog strike on running plus restarts without counting',
+        app.stt.active && app.stt.started && probe.rec !== quiet
+          && app.stt.consecutiveErrors === 4 && app.session.task.id === id,
+        'active=' + app.stt.active + ', errors=' + app.stt.consecutiveErrors);
+
+  app.setSttActive(true);
+  app.stt.consecutiveErrors = 4;
+  const start = window.SpeechRecognition.prototype.start;
+  window.SpeechRecognition.prototype.start = function () {};   // never begins
+  app.startListening();
+  await sleep(3300);                             // longer than STT_START_TIMEOUT_MS
+  window.SpeechRecognition.prototype.start = start;
+  check('a recogniser that never starts still counts on plus',
+        !app.stt.active && byId('feedback').textContent === app.t('mic.broken'),
+        'active=' + app.stt.active);
+
+  app.setSttActive(true);
+  app.stt.consecutiveErrors = 0;
+  await sleep(30);
+  let failures = 0;
+  while (app.stt.active && failures < 9) { await failPass('network'); failures++; }
+  check('network errors on plus still switch the microphone off',
+        failures === 5 && byId('feedback').textContent === app.t('mic.broken'),
+        failures + ' errors: ' + byId('feedback').textContent);
+
+  app.setModes(['mul']);
+  app.nextQuestion();
+  app.setSttActive(true);
+  await sleep(30);
+  await failPass('no-speech');
+  check('after switching on again one silence does not switch it off',
+        app.stt.active, 'active=' + app.stt.active);
+  app.setModes(['add']);
+}
 app.setSttActive(false);
+
+/* ---- plus read out ---- */
+app.setModes(['add']);
+app.nextQuestion();
+byId('tts-toggle').click();                      // unlocks and switches on
+await sleep(50);
+app.setSttActive(true);
+await sleep(50);
+{
+  probe.holdSpeech = true;
+  app.nextQuestion();
+  await sleep(50);
+  const said = probe.spoken[probe.spoken.length - 1], want = app.session.task.spoken;
+  const shut = !app.stt.started && !app.clockRunning();
+  probe._finishSpeech();
+  await sleep(50);
+  const open = app.stt.started && !app.clockRunning();
+  app.setModes(['mul']);
+  app.nextQuestion();
+  await sleep(50);
+  const silent = !app.clockRunning();
+  probe._finishSpeech();
+  await sleep(50);
+  check('plus is read out, listens afterwards and leaves the clock to the cards',
+        said === want && shut && open && silent && app.clockRunning() && app.stt.started,
+        said + `; shut=${shut} open=${open}; card: silent=${silent} clock=${app.clockRunning()}`);
+  probe.holdSpeech = false;
+}
+app.setSttActive(false);
+byId('tts-toggle').click();
+app.setModes(['add']);
 
 /* ---- the number ranges ---- */
 app.setAddRanges([100]);

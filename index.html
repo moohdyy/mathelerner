@@ -105,6 +105,10 @@
     position: absolute; top: 50%; left: 66.667%; width: 2px; height: .78rem;
     transform: translate(-50%, -50%); border-radius: 1px; background: var(--bg);
   }
+  /* Plus has no clock. The bar only turns invisible and keeps its place, so
+     that the question does not jump when the kinds are mixed. The class sits on
+     #trainer because the phases overwrite the one of the bar. */
+  #trainer.no-clock #timerbar { visibility: hidden; }
   @media (prefers-reduced-motion: reduce) {
     #timer-fill { transition: none; }
   }
@@ -931,7 +935,7 @@
     session.recognitionLost = false;
 
     el.question.textContent = session.task.text;
-    el.timerbar.hidden = session.task.mode === 'add';
+    el.trainer.classList.toggle('no-clock', session.task.mode === 'add');
     el.answer.value = '';
     el.feedback.textContent = '';
     el.confirm.textContent = t('trainer.ok');
@@ -1485,8 +1489,10 @@
       // The watchdog NEVER grades a card and NEVER submits an answer — it only
       // restarts the listening. It pays into the same brake as the recogniser
       // errors, otherwise it would fire endlessly offline or with a broken
-      // microphone.
-      stt.consecutiveErrors++;
+      // microphone. The one exception is a pass on plus that has demonstrably
+      // begun: without a clock a child may think for as long as it likes, and
+      // that silence says nothing about the microphone.
+      if (!(session.task.mode === 'add' && stt.started)) stt.consecutiveErrors++;
       if (stt.consecutiveErrors >= STT_MAX_CONSECUTIVE_ERRORS) {
         sttLog(runId, card, 'watchdog gives up after ' + stt.consecutiveErrors + ' attempts');
         setSttActive(false);
@@ -1904,7 +1910,12 @@
       if (event.error === 'aborted') return;   // our own stopListening() call, not an error
       mic.speaking = false;
       mic.processing = false;
-      stt.consecutiveErrors++;
+      // Silence is no failure on plus: there is no clock, so thinking for long is
+      // allowed. Counted, a few of them in a row switched off a healthy
+      // microphone.
+      if (!(event.error === 'no-speech' && session.task.mode === 'add')) {
+        stt.consecutiveErrors++;
+      }
       if (stt.consecutiveErrors >= STT_MAX_CONSECUTIVE_ERRORS) {
         setSttActive(false);
         el.feedback.textContent = t('mic.broken');
@@ -2123,6 +2134,9 @@
 
   function setSttActive(on) {
     stt.active = on;
+    // Switching on is a fresh start. With the old count left standing the very
+    // next silence switched the microphone off again, in every mode.
+    if (on) stt.consecutiveErrors = 0;
     // The microphone state is deliberately NOT stored: the browser demands a
     // new permission gesture in every session, so a restored "on" would be a
     // lie. The field stays at its default value in the schema.
