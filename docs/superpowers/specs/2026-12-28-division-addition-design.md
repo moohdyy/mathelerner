@@ -1,7 +1,7 @@
 # Division und Addition — Design
 
 Datum: 2026-12-28
-Status: Entwurf, wartet auf Freigabe
+Status: verbindlich
 
 ## Absicht
 
