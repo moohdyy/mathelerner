@@ -25,7 +25,7 @@
 
 1. Mal → Geteilt bei gleichem Kartenschlüssel `6x7`: Ein verspätetes Erkennungsergebnis der alten Aufgabe darf die neue nicht werten (Task 2).
 2. Beschädigte oder unvollständige `divCards`: Die Seite lädt, heile Karten bleiben (Task 1).
-3. Zahlenreihen auf dem Fertig-Bildschirm erweitert: Beim Schließen kommt eine Aufgabe (Task 2).
+3. Wechsel der Übungsart, während vorgelesen wird: Die alte Aufgabe verstummt, die neue wird erst nach dem Schließen des Menüs vorgelesen (Task 2).
 4. Seite bleibt über Mitternacht offen: Der Plus-Zähler beginnt bei 0 (Task 3).
 5. Profilwechsel auf ein Profil mit anderer Übungsart: Aufgabe, Menü und untere Zeile passen zum neuen Profil (Task 4).
 
@@ -83,37 +83,39 @@ In `test/progress.test.js`:
 
 In `test/i18n.test.js`: `spokenDivision` und `divideSign` je Paket als vorhanden prüfen.
 
-- [ ] **Step 2: Fehlschlag sehen** — `node --test test/*.test.js`, erwartet: die neuen Tests scheitern, die alten 208 bestehen.
+- [ ] **Step 2: Fehlschlag sehen** — `node --test test/*.test.js`, erwartet: die neuen Tests scheitern, die alten 210 bestehen.
 - [ ] **Step 3: Umsetzen**
   - Pakete: `divideSign` (`':'` / `'÷'`), `spokenDivision(a, b)`; beide in `REQUIRED_LOCALE_FIELDS`. `spokenQuestion` bleibt unverändert.
   - `loadState`: `divCards` neu aufbauen über `ALL_CARD_KEYS`; eine Karte gilt als heil, wenn sie ein Objekt mit ganzzahliger `box` von 0 bis 3 ist, sonst `newCard()`.
   - `openCount`, `boxDistribution`, `cardViews`: Karten über `cardsFor(profile, normalizeMode(settings.mode))`.
-  - `VERSION = '1.0.8'`.
+  - `VERSION = '1.0.9'`.
 - [ ] **Step 4: Beide Suiten grün**
 - [ ] **Step 5: Commit** — `Division als eigener Kartensatz in der Logik`
 
 ### Task 2: Umschalter Mal / Geteilt in `index.html`
 
-**Files:** Modify `index.html`, `logic.js` (Texte, Version), `test/browser/scenario.js`, `README.md`, `CLAUDE.md`
+**Files:** Modify `index.html`, `logic.js` (Texte, Version), `test/browser/modes.js`, `README.md`, `CLAUDE.md`
 
 **Interfaces**
 - Consumes: alles aus Task 1.
 - Produces: `session.task` (Ergebnis von `ML.task` oder `null`), `session.currentKey === session.task.id`; `mode()`, `setMode(next)`, `questionStale() → boolean`; alle drei plus `session` in `window.__app`. DOM: `#mode-picker` mit `button[data-mode]`, `#card-settings` um alles, was nur zu Karten gehört.
 
-- [ ] **Step 1: Browser-Prüfungen schreiben**, vor dem `return` am Ende von `scenario.js`:
+- [ ] **Step 1: Browser-Prüfungen schreiben**, in einer neuen Datei `test/browser/modes.js`, eingetragen in `SCENARIOS` von `run.js` (jede Datei bekommt eine frische Seite):
   - `'division shows its sign and grades only its own cards'`: `setMode('div')`, Menü auf und zu, richtige Antwort über `submitAnswer(session.expected, 500)`. `#question` gleich `session.task.text` der gestellten Aufgabe, `divCards[key].box` steigt auf 1, `JSON.stringify(cards)` unverändert.
   - `'a mode change drops the waiting question ungraded'`: Mal-Aufgabe offen, im Menü auf Geteilt, schließen. `session.task.mode === 'div'`, beide Kartensätze unverändert.
   - `'a late result of the old mode grades nothing'`: Mal-Erkenner festhalten, auf Geteilt wechseln, Zufall so festlegen, dass derselbe `key` gezogen wird, dann `_say([...], true)` auf dem alten Erkenner. Keine `graded:`-Zeile, Karten unverändert.
   - `'a standing mistake survives the mode change'`: falsche Mal-Antwort, wechseln, schließen. `awaitingAck` noch `true`, Lösungstext steht; nach `#confirm` kommt eine Geteilt-Aufgabe.
-  - `'the done screen gives way after a mode change'` und `'… after more rows were selected'`: ausgewählte Karten auf Box 3 mit `due` in der Zukunft, Fertig-Bildschirm, dann Wechsel bzw. weitere Reihe, schließen. `#done` verborgen, `currentKey` nicht `null`.
+  - `'the done screen gives way after a mode change'`: ausgewählte Karten auf Box 3 mit `due` in der Zukunft, Fertig-Bildschirm, dann Wechsel, schließen. `#done` verborgen, `currentKey` nicht `null`.
+
+  - `'a mode change during a reading reads only the new question'`: `__probe.holdSpeech`, Menü auf, wechseln, schließen. `__probe.spoken` endet mit `session.task.spoken`, `startedAt === 0` bis `_finishSpeech()`.
 
 - [ ] **Step 2: Fehlschlag sehen** — `node test/browser/run.js`
 - [ ] **Step 3: Aufgabenfluss umstellen**
   - `nextQuestion`: Karten aus `ML.cardsFor(profile(), mode())`, dann `session.task = ML.task(...)`; `expected`, Fragetext und Vorlesetext kommen daraus. Im Fertig-Zustand `session.task = null`.
   - `submitAnswer`: wertet `ML.cardsFor(p, session.task.mode)[session.task.key]`. `session.recent` hält `task.key`.
-  - 🔊-Handler: `session.task.spoken`, nach einem Sprachwechsel neu über `ML.task` gebildet. `relabelQuestion` setzt auch den Fragetext neu, denn das Divisionszeichen hängt an der Sprache.
+  - `readQuestion`: `session.task.spoken`, nach einem Sprachwechsel neu über `ML.task` gebildet. `relabelQuestion` setzt auch den Fragetext neu, denn das Divisionszeichen hängt an der Sprache.
   - `questionStale()`: Übungsart weicht ab oder Karte nicht mehr in den Zahlenreihen.
-  - `closeMenu`: ohne offene Fehleranzeige zieht `questionStale()` **oder** `currentKey === null` eine neue Aufgabe über `nextQuestion`.
+  - `closeMenu`: ohne offene Fehleranzeige zieht `questionStale()` eine neue Aufgabe; der Fall `currentKey === null` ist dort schon behandelt.
   - `setMode`: speichern; `recent`, `answered`, `refreshesShown`, `freeplay` zurücksetzen; `renderMenu()` und `render()`. Rührt weder Karte noch Uhr an.
 - [ ] **Step 4: Menü**
   - Umschalter als erster Eintrag unter „Einstellungen“, Knöpfe mit `aria-pressed`, `min-height: 2.75rem`, im Stil von `#row-picker` (Selektor mit `#menu`).
@@ -184,7 +186,7 @@ test('the daily counter starts over on a new day', () => {
 
 ### Task 4: Plus in `index.html`
 
-**Files:** Modify `index.html`, `logic.js` (Texte, Version), `test/browser/scenario.js`, `README.md`, `CLAUDE.md`
+**Files:** Modify `index.html`, `logic.js` (Texte, Version), `test/browser/modes.js`, `README.md`, `CLAUDE.md`
 
 **Interfaces — Consumes:** alles aus Task 3, dazu `session.task`, `mode()`, `setMode()`, `questionStale()`, `#card-settings` aus Task 2. **Produces:** `setAddRange(n)` in `window.__app`, DOM `#add-settings`, `#range-picker` mit `button[data-range]`, `#practice-today`.
 
