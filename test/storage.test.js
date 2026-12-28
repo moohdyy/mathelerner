@@ -307,3 +307,22 @@ test('damaged division cards heal one by one', () => {
   assert.strictEqual(Object.keys(healed).length, 100);
   assert.deepStrictEqual(healed['6x7'], ML.newCard());
 });
+
+// Values healed onto an array vanish in JSON.stringify — the state would look
+// fine until it is saved, and the progress made since would be gone.
+test('an array in place of a card set is not taken for one', () => {
+  const load = (p) => ML.loadState(fakeStorage({ [ML.STORAGE_KEY]: JSON.stringify(
+    { version: 1, activeProfile: 'p1', profiles: { p1: p } }) }));
+  const p = ML.newProfile('Arr', NOW);
+  p.cards['7x8'].box = 2;
+  p.divCards = [];
+  const loaded = load(p);
+  loaded.profiles.p1.divCards['6x7'].box = 1;
+  const s = fakeStorage();
+  ML.saveState(s, loaded);
+  const again = ML.loadState(s).profiles.p1;
+  assert.strictEqual(again.divCards['6x7'].box, 1);
+  assert.strictEqual(again.cards['7x8'].box, 2);
+  p.cards = [];
+  assert.deepStrictEqual(load(p).profiles, {}, 'like a profile without cards');
+});

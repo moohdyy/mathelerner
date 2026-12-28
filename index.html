@@ -237,7 +237,7 @@
      question grid was squeezed to a third of its height and cut off that way. */
   #menu > * { flex: none; }
   #menu h2 { font-size: 1rem; font-weight: 600; margin: 0; }
-  #menu label { display: block; font-size: .9rem; color: var(--muted); margin-bottom: .3rem; }
+  #menu label, #menu .label { display: block; font-size: .9rem; color: var(--muted); margin-bottom: .3rem; }
   #menu select, #menu input[type="number"], #menu input[type="text"] {
     font: inherit; padding: .45rem .6rem; background: transparent; color: inherit;
     border: 1px solid var(--line); border-radius: .5rem;
@@ -287,22 +287,35 @@
     color: var(--bg); font-size: .8em; line-height: 1;
   }
 
+  /* The settings that belong to cards, and the grids inside them. Both are
+     columns of their own: as a child of #menu each of them counts as ONE item,
+     so its children would otherwise lose the gap between them. */
+  #card-settings, #card-grids {
+    display: flex; flex-direction: column; gap: 1.4rem; align-items: flex-start;
+    width: 100%;
+  }
+
   /* The row picker. Ten square switches in the same vessel language as the
      card grid, so that a switched-off row reads like a card that is not being
      asked. Two signals again, never colour alone: a selected row is drawn
      with a solid border in the text colour, a resting one with a dashed
      border and muted digits. At least 2.75rem so a child's finger hits it. */
-  #row-picker { display: flex; flex-wrap: wrap; gap: .4rem; }
+  #row-picker, #mode-picker { display: flex; flex-wrap: wrap; gap: .4rem; }
   #menu #row-picker button {
     width: 2.75rem; height: 2.75rem; padding: 0;
     font-size: 1rem; font-variant-numeric: tabular-nums;
+  }
+  /* The kinds of exercise: the same switch, only as wide as its word. */
+  #menu #mode-picker button { min-height: 2.75rem; padding: 0 1rem; }
+  #menu #row-picker button, #menu #mode-picker button {
     color: var(--muted); border-style: dashed;
   }
-  #menu #row-picker button[aria-pressed="true"] {
+  #menu #row-picker button[aria-pressed="true"],
+  #menu #mode-picker button[aria-pressed="true"] {
     color: var(--fg); border-color: var(--fg); border-style: solid;
   }
   #rows-count { font-size: .9rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-  #rows-note { font-size: .9rem; color: var(--warn); }
+  #rows-note, #modes-note { font-size: .9rem; color: var(--warn); }
   #rows-hint { font-size: .9rem; color: var(--muted); line-height: 1.6; max-width: 46ch; }
 
   #box-legend {
@@ -320,41 +333,47 @@
   #box-legend .explanation { color: var(--muted); line-height: 1.45; }
   #box-rules { font-size: .9rem; color: var(--muted); line-height: 1.6; max-width: 46ch; }
 
-  /* The grid: row = first factor, column = second factor. Fixed table width so
-     that all eleven columns fit even at 360 px. */
-  #card-grid { width: 100%; max-width: 24rem; overflow-x: auto; }
-  #card-grid table {
+  /* One grid per chosen kind of exercise: row = first factor, column = second
+     factor; for division the row is the result and the column the divisor.
+     Fixed table width so that all eleven columns fit even at 360 px. */
+  .card-grid {
+    display: flex; flex-direction: column; gap: .5rem;
+    width: 100%; max-width: 24rem; overflow-x: auto;
+  }
+  #menu .card-grid h3 { font-size: .9rem; font-weight: 600; margin: 0; }
+  .card-grid .hint { font-size: .9rem; color: var(--muted); }
+  .card-grid table {
     width: 100%; table-layout: fixed;
     border-collapse: separate; border-spacing: 2px;
   }
-  #card-grid th {
+  .card-grid th {
     padding: 0; text-align: center; font-weight: 400; font-size: .72rem;
     color: var(--muted); font-variant-numeric: tabular-nums;
   }
-  #card-grid thead th:first-child { width: 1.4rem; }
-  #card-grid td { padding: 0; }
+  .card-grid thead th:first-child { width: 1.4rem; }
+  .card-grid td { padding: 0; }
   /* Square via the padding trick, not via `aspect-ratio`: inside a table cell
      with `table-layout: fixed` the width is still undetermined while the
      height is computed, and Chrome then falls back to the content height
      (measured: 27.8 × 24 px instead of square). The percentage padding, by
      contrast, refers to the width of the cell. The 2 px are the border — with
      `box-sizing: border-box` it counts towards the height. */
-  #menu #card-grid .card {
+  #menu .card-grid .card {
     display: block; width: 100%; height: 0; padding: 0 0 calc(100% - 2px);
     font-size: .78rem; cursor: pointer;
   }
-  #menu #card-grid .card.selected { outline: 2px solid var(--fg); outline-offset: 1px; }
+  #menu .card-grid .card.selected { outline: 2px solid var(--fg); outline-offset: 1px; }
   /* A card of a switched-off row: still there, its progress still visible, but
      visibly not in play. The vessel is emptied out — no grey body, only a
      dashed outline, dashed like the switch that parked it. A dashed border
      alone was not enough: on the filled cell it was invisible at 1 px
      (measured in the browser, not guessed). */
-  #menu #card-grid .card.resting {
+  #menu .card-grid .card.resting {
     background: transparent; border-style: dashed; opacity: .65;
   }
   /* The heading numbers say which rows are in play, so the grid can be read
      without counting cells. */
-  #card-grid th.on { color: var(--fg); }
+  .card-grid th.on { color: var(--fg); }
   #card-detail {
     font-size: .9rem; color: var(--muted); line-height: 1.5;
     min-height: 3em; max-width: 46ch;
@@ -389,12 +408,20 @@
 
   <h2 data-i18n="menu.settings"></h2>
   <div>
-    <label for="threshold" data-i18n="menu.threshold"></label>
-    <input id="threshold" type="number" min="1" max="30" step="0.5">
+    <span class="label" aria-hidden="true" data-i18n="menu.modes"></span>
+    <div id="mode-picker" role="group" data-i18n-aria-label="menu.modes"></div>
   </div>
+  <p id="modes-note" aria-live="polite" hidden></p>
   <div>
     <label for="language" data-i18n="menu.language"></label>
     <select id="language"></select>
+  </div>
+
+  <!-- Everything that only means something to exercises with cards. -->
+  <div id="card-settings">
+  <div>
+    <label for="threshold" data-i18n="menu.threshold"></label>
+    <input id="threshold" type="number" min="1" max="30" step="0.5">
   </div>
 
   <h2 data-i18n="menu.rows"></h2>
@@ -413,8 +440,9 @@
   <h2 data-i18n="menu.allCards"></h2>
   <ul id="box-legend"></ul>
   <p id="box-rules"></p>
-  <div id="card-grid"></div>
+  <div id="card-grids"></div>
   <p id="card-detail" aria-live="polite"></p>
+  </div>
 
   <button id="menu-close" data-i18n="menu.close"></button>
 
@@ -493,6 +521,8 @@
     profileDelete: document.getElementById('profile-delete'),
     threshold: document.getElementById('threshold'),
     language: document.getElementById('language'),
+    modePicker: document.getElementById('mode-picker'),
+    modesNote: document.getElementById('modes-note'),
     rowPicker: document.getElementById('row-picker'),
     rowsAll: document.getElementById('rows-all'),
     rowsHard: document.getElementById('rows-hard'),
@@ -503,7 +533,7 @@
     stats: document.getElementById('stats'),
     boxLegend: document.getElementById('box-legend'),
     boxRules: document.getElementById('box-rules'),
-    cardGrid: document.getElementById('card-grid'),
+    cardGrids: document.getElementById('card-grids'),
     cardDetail: document.getElementById('card-detail')
   };
 
@@ -527,11 +557,19 @@
     ML.saveState(storage, state);
   }
 
+  // The questions asked last, apart per kind of exercise: the same card key is a
+  // different question in each.
+  function noRecent() { return { mul: [], div: [] }; }
+
   var session = {
+    task: null,            // the question on screen (ML.task), null = none
+    // task.id: unique across the kinds of exercise, unlike task.key. Whatever
+    // compares questions uses this one, whatever touches a card uses task.key
+    // together with task.mode.
     currentKey: null,
     expected: 0,
     startedAt: 0,
-    recent: [],
+    recent: noRecent(),
     answered: 0,
     refreshesShown: 0,
     awaitingAck: false,    // waits for acknowledgement after a mistake
@@ -610,9 +648,12 @@
   // The selected rows, always healed — a damaged stored value asks everything
   // instead of nothing.
   function rows() { return ML.normalizeRows(profile().settings.rows); }
-  function cardInRows(key) {
-    var ab = ML.parseCardKey(key);
-    return ML.cardSelected(ab.a, ab.b, rows());
+  // The chosen kinds of exercise, healed the same way.
+  function modes() { return ML.normalizeModes(profile().settings.modes); }
+  // Those of them that have cards — the ones the menu can show progress for.
+  function cardModes() {
+    var chosen = modes();
+    return ML.CARD_MODES.filter(function (mode) { return chosen.indexOf(mode) !== -1; });
   }
 
   // How long the flash lasts. Has to match the two CSS animations — they are
@@ -786,22 +827,27 @@
 
   function render() {
     el.progress.textContent = t('trainer.progress', {
-      n: ML.openCount(profile()), total: ML.selectedCardKeys(rows()).length
+      n: ML.openCount(profile()), total: ML.openTotal(profile())
     });
   }
 
   function nextQuestion() {
-    var key = ML.pickNext(profile().cards, {
+    var p = profile();
+    // In free practice this draws from the selected cards with equal weight. A
+    // switched-off row stays switched off there too — otherwise the rows a
+    // child deliberately parked would come back through the back door.
+    var drawn = ML.pickQuestion(p, {
       now: Date.now(),
       recent: session.recent,
       answered: session.answered,
       refreshesShown: session.refreshesShown,
-      rows: rows(),
+      freeplay: session.freeplay,
       rng: Math.random
     });
 
-    if (key === null && !session.freeplay) {
+    if (drawn === null) {
       cancelReading();
+      session.task = null;
       session.currentKey = null;
       el.trainer.hidden = true;
       el.done.hidden = false;
@@ -810,32 +856,24 @@
       updateTimer();   // no deadline runs on the completion screen
       return;
     }
-    var fromFreePlay = false;
-    if (key === null) {
-      // Free practice: draw from the selected cards with equal weight. A
-      // switched-off row stays switched off here too — otherwise the rows a
-      // child deliberately parked would come back through the back door.
-      var all = ML.selectedCardKeys(rows());
-      key = all[Math.floor(Math.random() * all.length)];
-      fromFreePlay = true;
-    }
 
     // Only real refreshes scheduled by pickNext count against the quota.
-    if (!fromFreePlay && profile().cards[key].box === ML.BOX_MASTERED) {
+    if (!drawn.fromFreePlay &&
+        ML.cardsFor(p, drawn.mode)[drawn.key].box === ML.BOX_MASTERED) {
       session.refreshesShown++;
     }
 
-    var ab = ML.parseCardKey(key);
-    session.currentKey = key;
-    session.expected = ab.a * ab.b;
+    session.task = ML.task(drawn.mode, drawn.key, lang());
+    session.currentKey = session.task.id;
+    session.expected = session.task.expected;
     session.startedAt = Date.now();
     session.awaitingAck = false;
     session.ackTimeUp = false;
-    session.fromFreePlay = fromFreePlay;
+    session.fromFreePlay = drawn.fromFreePlay;
     // A fresh question has not lost anything yet.
     session.recognitionLost = false;
 
-    el.question.textContent = ab.a + ' × ' + ab.b;
+    el.question.textContent = session.task.text;
     el.answer.value = '';
     el.feedback.textContent = '';
     el.confirm.textContent = t('trainer.ok');
@@ -861,10 +899,12 @@
              { expected: session.expected });
   }
 
-  // The factors stay, the texts do not: the button label and a standing
-  // acknowledgement have to follow the language.
+  // The numbers stay, the texts do not: the division sign, the spoken form, the
+  // button label and a standing acknowledgement have to follow the language.
   function relabelQuestion() {
     if (session.currentKey === null) return;
+    session.task = ML.task(session.task.mode, session.task.key, lang());
+    el.question.textContent = session.task.text;
     if (session.awaitingAck) {
       el.feedback.textContent = ackFeedbackText();
       el.confirm.textContent = t('trainer.next');
@@ -892,6 +932,9 @@
       : (session.startedAt === 0 ? 0 : Date.now() - session.startedAt);
     var correct = !timeUp && value === session.expected;
     var p = profile();
+    // The question knows its own kind of exercise: it is graded by that one,
+    // not by whatever the menu is set to by now.
+    var task = session.task;
 
     if (!session.sessionCounted) {
       // Per spec a session is a page visit WITH at least one answer.
@@ -904,7 +947,8 @@
       // graded, there is only the feedback.
       p.stats.totalAnswers++;
     } else {
-      p.cards[session.currentKey] = ML.gradeAnswer(p.cards[session.currentKey], {
+      var cards = ML.cardsFor(p, task.mode);
+      cards[task.key] = ML.gradeAnswer(cards[task.key], {
         correct: correct, elapsedMs: elapsed,
         thresholdMs: typeof overrideThresholdMs === 'number' ? overrideThresholdMs : thresholdMs(),
         now: Date.now()
@@ -912,8 +956,9 @@
       p.stats.totalAnswers++;
     }
 
-    session.recent.push(session.currentKey);
-    if (session.recent.length > ML.RECENT_MEMORY) session.recent.shift();
+    var recent = session.recent[task.mode];
+    recent.push(task.key);
+    if (recent.length > ML.RECENT_MEMORY) recent.shift();
     session.answered++;
     persist();
 
@@ -1052,8 +1097,7 @@
     if (!el.menu.hidden) return;
     isReadingAloud = true;
     micUpdate();
-    var ab = ML.parseCardKey(session.currentKey);
-    speak(ML.spokenQuestion(ab.a, ab.b, lang()), function () {
+    speak(session.task.spoken, function () {
       if (id !== readingId) return;
       isReadingAloud = false;
       session.unread = false;
@@ -2070,16 +2114,21 @@
     var p = profile();
     var boxes = ML.boxDistribution(p);
     var timed = [];
-    ML.selectedCardKeys(rows()).forEach(function (k) {
-      var c = p.cards[k];
-      if (c && c.bestMs !== null && c.box < ML.BOX_MASTERED) timed.push({ key: k, ms: c.bestMs });
+    cardModes().forEach(function (mode) {
+      var cards = ML.cardsFor(p, mode);
+      ML.selectedCardKeys(rows()).forEach(function (k) {
+        var c = cards[k];
+        if (c && c.bestMs !== null && c.box < ML.BOX_MASTERED) {
+          timed.push({ mode: mode, key: k, ms: c.bestMs });
+        }
+      });
     });
     timed.sort(function (a, b) { return b.ms - a.ms; });
 
     // Only numbers from our own code go into innerHTML, never a profile name.
     var strong = function (n) { return '<strong>' + n + '</strong>'; };
     var html = '<div>' + t('stats.open', { n: strong(ML.openCount(p)),
-                                            total: ML.selectedCardKeys(rows()).length }) +
+                                            total: ML.openTotal(p) }) +
                ' &middot; ' + t('stats.mastered', { n: strong(boxes[ML.BOX_MASTERED]) }) + '</div>' +
                '<div>' + t('stats.totalAnswers', { n: p.stats.totalAnswers }) +
                ' &middot; ' + t('stats.sessions', { n: p.stats.sessions }) + '</div>';
@@ -2087,8 +2136,7 @@
     if (timed.length > 0) {
       html += '<div style="margin-top:.6rem">' + t('stats.slowest') + '</div><table>';
       timed.slice(0, 5).forEach(function (row) {
-        var ab = ML.parseCardKey(row.key);
-        html += '<tr><td>' + ab.a + ' × ' + ab.b + '</td><td>' +
+        html += '<tr><td>' + ML.task(row.mode, row.key, lang()).text + '</td><td>' +
                 ML.timeText(row.ms, lang()) + '</td></tr>';
       });
       html += '</table>';
@@ -2160,10 +2208,11 @@
     el.boxRules.textContent = t('box.rules');
   }
 
-  // The 10×10 grid: row = first factor, column = second factor.
+  // The 10×10 grid of one kind of exercise: row = first factor, column = second
+  // factor — for division the result and the divisor.
   // It only displays — it grades nothing and writes nothing.
-  function renderGrid() {
-    var views = ML.cardViews(profile(), Date.now(), lang());
+  function buildGrid(mode) {
+    var views = ML.cardViews(profile(), Date.now(), lang(), mode);
     var byKey = {};
     views.forEach(function (v) { byKey[v.key] = v; });
 
@@ -2171,7 +2220,7 @@
     var headRow = document.createElement('tr');
     var corner = document.createElement('th');
     corner.scope = 'col';
-    corner.textContent = '×';
+    corner.textContent = mode === 'div' ? ML.locale(lang()).divideSign : '×';
     headRow.appendChild(corner);
     var selectedRows = rows();
     var a, b, th;
@@ -2214,21 +2263,90 @@
     }
     table.appendChild(tbody);
 
-    el.cardGrid.innerHTML = '';
-    el.cardGrid.appendChild(table);
+    var section = document.createElement('section');
+    section.className = 'card-grid';
+    section.setAttribute('data-mode', mode);
+    var heading = document.createElement('h3');
+    heading.textContent = t('mode.' + mode);
+    section.appendChild(heading);
+    section.appendChild(table);
+    if (mode === 'div') {
+      var hint = document.createElement('p');
+      hint.className = 'hint';
+      hint.textContent = t('grid.divHint');
+      section.appendChild(hint);
+    }
+    return section;
+  }
+
+  function renderGrid() {
+    // Out of the grid it was last shown under, before that one is thrown away.
+    el.cardGrids.parentNode.insertBefore(el.cardDetail, el.cardGrids.nextSibling);
+    el.cardGrids.innerHTML = '';
+    cardModes().forEach(function (mode) { el.cardGrids.appendChild(buildGrid(mode)); });
     // A freshly built grid no longer has a selection.
     el.cardDetail.textContent = t('grid.hint');
     el.cardDetail.classList.remove('active');
   }
 
-  el.cardGrid.addEventListener('click', function (ev) {
+  el.cardGrids.addEventListener('click', function (ev) {
     var button = ev.target.closest('.card');
     if (!button) return;
-    var previous = el.cardGrid.querySelector('.card.selected');
+    // One selected cell across all grids, because there is one sentence.
+    var previous = el.cardGrids.querySelector('.card.selected');
     if (previous) previous.classList.remove('selected');
     button.classList.add('selected');
+    // Right below the tapped grid: with two of them the end of the menu lies
+    // off the screen of a phone, and the tap would seem to do nothing.
+    button.closest('.card-grid').appendChild(el.cardDetail);
     el.cardDetail.textContent = button.getAttribute('data-description');
     el.cardDetail.classList.add('active');
+  });
+
+  // The picker for the kinds of exercise, built like the row picker below. It
+  // offers what has cards — a kind without them needs its own settings first.
+  function renderModes() {
+    var chosen = modes();
+    el.modePicker.innerHTML = '';
+    ML.CARD_MODES.forEach(function (mode) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = t('mode.' + mode);
+      button.setAttribute('data-mode', mode);
+      button.setAttribute('aria-pressed', chosen.indexOf(mode) !== -1 ? 'true' : 'false');
+      el.modePicker.appendChild(button);
+    });
+  }
+
+  // One way in for every change of the kinds of exercise. Like setRows it
+  // touches neither a card nor the clock; closeMenu drops a question that no
+  // longer belongs and starts the clock.
+  function setModes(next) {
+    var before = modes().join();
+    profile().settings.modes = ML.normalizeModes(next);
+    if (modes().join() !== before) {
+      // A different practice begins: free practice was agreed to for the old
+      // selection, and the new one may well have something open.
+      session.recent = noRecent();
+      session.freeplay = false;
+    }
+    persist();
+    renderMenu();
+    render();
+  }
+
+  el.modePicker.addEventListener('click', function (ev) {
+    var button = ev.target.closest('button[data-mode]');
+    if (!button) return;
+    var current = modes();
+    var next = ML.toggleMode(current, button.getAttribute('data-mode'));
+    if (next.join() === current.join()) {
+      // The last one stays on, and saying so beats a switch that refuses.
+      el.modesNote.textContent = t('modes.lastOne');
+      el.modesNote.hidden = false;
+      return;
+    }
+    setModes(next);
   });
 
   // The row picker. Rebuilt whole on every change: ten buttons cost nothing,
@@ -2245,7 +2363,9 @@
       button.setAttribute('aria-label', t('rows.rowLabel', { n: n }));
       el.rowPicker.appendChild(button);
     });
-    el.rowsCount.textContent = t('rows.count', { n: ML.selectedCardKeys(selected).length });
+    el.rowsCount.textContent = t('rows.count', {
+      n: ML.openTotal(profile()), total: ML.ALL_CARD_KEYS.length * cardModes().length
+    });
     el.rowsHint.textContent = t('rows.hint');
   }
 
@@ -2311,6 +2431,8 @@
     // An armed delete must not survive a change of context.
     deleteConfirmPending = false;
     el.profileDelete.textContent = t('menu.delete');
+    renderModes();
+    el.modesNote.hidden = true;
     renderRows();
     el.rowsNote.hidden = true;
     renderStats();
@@ -2336,7 +2458,7 @@
 
   function closeMenu() {
     el.menu.hidden = true;
-    // A question whose row was switched off in the menu must not be asked any
+    // A question whose row or kind was switched off in the menu must not be asked any
     // more. It is dropped ungraded — changing the selection never changes a
     // card. nextQuestion sets the clock, the reading and the microphone, so
     // nothing else happens here. A waiting acknowledgement keeps its question:
@@ -2344,7 +2466,7 @@
     // Without a question — the completion screen — the selection may have grown;
     // nextQuestion decides whether there is something to ask again.
     if (session.currentKey === null ||
-        (!session.awaitingAck && !cardInRows(session.currentKey))) {
+        (!session.awaitingAck && !ML.questionSelected(session.task, profile().settings))) {
       el.trainer.hidden = false;
       el.done.hidden = true;
       nextQuestion();
@@ -2370,7 +2492,7 @@
     stopClock();
     stopListening();
     stt.spokeEndAt = 0;
-    session.recent = [];
+    session.recent = noRecent();
     session.answered = 0;
     session.refreshesShown = 0;
     session.freeplay = false;
@@ -2477,6 +2599,7 @@
                    relabelQuestion: relabelQuestion,
                    renderLanguageSelect: renderLanguageSelect,
                    rows: rows, setRows: setRows, renderRows: renderRows,
+                   modes: modes, setModes: setModes,
                    renderMenu: renderMenu, openMenu: openMenu, closeMenu: closeMenu,
                    renderGrid: renderGrid, renderStats: renderStats,
                    renderTtsButton: renderTtsButton, speak: speak,

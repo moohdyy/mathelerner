@@ -11,6 +11,10 @@ löst, bekommt sie nicht mehr gestellt — übrig bleiben die Problemaufgaben.
 Gemeisterte Aufgaben kommen nach 2, dann 7, dann 30 Tagen einmal zur Kontrolle
 wieder.
 
+Dazu gibt es die Umkehraufgaben: `42 : 7` zu `6 × 7`, ebenfalls 100 Karten mit
+eigenem Fortschritt und denselben Regeln. Mal und Geteilt lassen sich einzeln
+oder gemischt üben.
+
 ## Nutzung
 
 Für den reinen Tastaturbetrieb genügt ein Doppelklick auf `index.html`.
@@ -41,7 +45,7 @@ Branch auswählen, Ordner `/ (root)`.
 |---|---|
 | 🔊 | Aufgabe vorlesen |
 | 🎤 | Antwort sprechen statt tippen |
-| ☰ | Profile, Sprache, Zeitschwelle, Zahlenreihen, Fortschritt |
+| ☰ | Profile, Übungsarten, Sprache, Zeitschwelle, Zahlenreihen, Fortschritt |
 | Enter oder der Knopf | Antwort abschicken, nach einem Fehler weiter |
 
 Unter der Aufgabe läuft ein Balken ab. Solange er grau ist, zählt eine
@@ -52,11 +56,12 @@ Balken leer, ist die Zeit um und die Aufgabe gilt als falsch. Die ganze
 Fläche leuchtet nach jeder Antwort kurz grün oder rot auf und trägt dabei ein
 ✓ oder ✗ in der Mitte.
 
-Unter „Alle 100 Aufgaben“ steht, was die vier Boxen bedeuten — **neu**,
+Unter „Alle Aufgaben“ steht, was die vier Boxen bedeuten — **neu**,
 **geübt**, **fast sicher**, **gemeistert** — wie viele Aufgaben in jeder
 stehen und wie eine Aufgabe von einer Box in die nächste wandert. Darunter
-zeigt ein 10×10-Raster jede einzelne Aufgabe: die Zeile ist der erste Faktor,
-die Spalte der zweite, und jede Karte ist ein Gefäß, das sich mit jedem
+zeigt je gewählter Übungsart ein 10×10-Raster jede einzelne Aufgabe: bei Mal ist
+die Zeile der erste Faktor und die Spalte der zweite, bei Geteilt die Zeile das
+Ergebnis und die Spalte der Teiler. Jede Karte ist ein Gefäß, das sich mit jedem
 Treffer weiter füllt. Ein Tipp auf eine Zelle nennt Box, beste Zeit,
 Trefferquote und — bei gemeisterten Aufgaben — den nächsten
 Auffrischungstermin.
@@ -64,12 +69,22 @@ Auffrischungstermin.
 Der Fortschritt liegt pro Profil im `localStorage` des Browsers und wird nicht
 zwischen Geräten synchronisiert.
 
+## Übungsarten
+
+Ganz oben unter „Einstellungen“ stehen die Schalter **Mal** und **Geteilt**. Sind
+beide an, kommen beide etwa gleich oft dran; mindestens einer bleibt immer an.
+Die Auswahl gehört zum Profil. Eine abgeschaltete Übungsart behält ihren
+Fortschritt, und die Anzeigen („noch n von m offen“, Boxen, langsamste Aufgaben)
+zählen nur die gewählten. Ein Wechsel wertet nie eine Karte.
+
 ## Zahlenreihen
 
 Unter „Zahlenreihen“ stehen zehn Schalter, einer je Zahl. **Abgefragt wird
 eine Aufgabe nur, wenn beide ihrer Zahlen ausgewählt sind.** Wer die 1 und
 die 10 abschaltet, sieht keine Aufgabe mehr, in der eine 1 oder eine 10
-vorkommt — aus 100 Aufgaben werden 64. „nur schwere“ lässt 3, 4, 6, 7, 8 und
+vorkommt — aus 100 Aufgaben werden 64. Die Auswahl gilt für beide Übungsarten;
+bei Geteilt zählen Ergebnis und Teiler: `42 : 7` braucht die 6 und die 7.
+„nur schwere“ lässt 3, 4, 6, 7, 8 und
 9 stehen (36 Aufgaben), „alle“ stellt alles wieder her. Mindestens eine Zahl
 bleibt immer ausgewählt.
 
@@ -117,14 +132,16 @@ Firefox liefert keine `SpeechRecognition`-API; der 🎤-Knopf erscheint dort nic
 ## Tests
 
 ```
-node --test
+node --test test/*.test.js
+node test/browser/run.js
 ```
 
-179 Tests abgedeckt: Zahlenparser in beiden Sprachen, Sprachpakete und
-Übersetzer, Scheduler, die zweistufige Zeitanzeige, Speicherschicht, der
+Die 226 Tests der ersten Zeile decken ab: Zahlenparser in beiden Sprachen,
+Sprachpakete und Übersetzer, Scheduler, die zweistufige Zeitanzeige, Speicherschicht, der
 Anzeigezustand des Mikrofons, die Auswahl des gewerteten Werts aus einem
-Erkennungsergebnis, die Auswahl der Zahlenreihen und die Fortschrittsanzeige
-in `logic.js`.
+Erkennungsergebnis, die Auswahl der Zahlenreihen und Übungsarten und
+die Fortschrittsanzeige in `logic.js`. Die zweite Zeile prüft `index.html` in
+headless Chrome.
 Sprachein- und -ausgabe werden manuell verifiziert — sie brauchen echte Browser
 und ein echtes Mikrofon.
 
@@ -132,6 +149,7 @@ und ein echtes Mikrofon.
 
 - Design: `docs/superpowers/specs/2026-09-07-einmaleins-trainer-design.md`
 - Design der Mehrsprachigkeit: `docs/superpowers/specs/2026-09-11-mehrsprachigkeit-design.md`
+- Design der Übungsarten: `docs/superpowers/specs/2026-12-28-division-addition-design.md`
 - Plan: `docs/superpowers/plans/2026-09-07-einmaleins-trainer.md`
 
 ## Was bewusst nicht gebaut wurde
@@ -139,6 +157,6 @@ und ein echtes Mikrofon.
 Diese Grenzen sind bewusste Entwurfsentscheidungen:
 
 - Kein Punktesystem, keine Abzeichen, keine Sounds oder Leaderboards
-- Keine Division, keine erweiterte Multiplikationstabelle
+- Keine erweiterte Multiplikationstabelle, keine Division mit Rest
 - Kein Export/Import von Fortschritt
 - Keine Synchronisation zwischen Geräten — der Fortschritt liegt im `localStorage` des einzelnen Browsers, pro Profil

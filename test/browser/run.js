@@ -14,6 +14,7 @@ const MOCKS = fs.readFileSync(path.join(__dirname, 'mocks.js'), 'utf8');
 const SCENARIOS = [
   { file: 'scenario.js' },
   { file: 'flow.js' },
+  { file: 'modes.js' },
   { file: 'damaged.js', before: `
       localStorage.setItem('mathelerner.v1', JSON.stringify({
         version: 1, activeProfile: 'p1', profiles: { p1: {

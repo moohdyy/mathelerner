@@ -33,8 +33,8 @@ DOM-Schicht brauchen einen echten Browser. `run.js` startet headless Chrome
   Mit `__probe.holdSpeech` bleibt das Vorlesen offen bis `_finishSpeech()`.
 
 `run.js` lädt für jede Datei eine frische Seite: `scenario.js` (Spracheingabe),
-`flow.js` (Ablauf, Menü, Vorlesen), `damaged.js` (beschädigter Stand) und
-`blocked.js` (gesperrter Speicher).
+`flow.js` (Ablauf, Menü, Vorlesen), `modes.js` (Übungsarten),
+`damaged.js` (beschädigter Stand) und `blocked.js` (gesperrter Speicher).
 
 Die Prüfsprache ist **nicht** deutsch: headless Chrome meldet `en`. Gegen
 `ML.t` vergleichen, nie gegen feste Texte. Zeiten gegen

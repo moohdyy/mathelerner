@@ -9,7 +9,7 @@ Arbeiten am Code wichtig ist und sich nicht aus einer einzelnen Datei ergibt.
 ## Kommandos
 
 ```
-node --test test/*.test.js           # gesamte Suite (aktuell 225 Tests)
+node --test test/*.test.js           # gesamte Suite (aktuell 226 Tests)
 node --test test/parser.test.js      # eine einzelne Datei
 node test/browser/run.js             # die Browser-Prüfungen für index.html
 python3 -m http.server 8000          # zum Ausprobieren, dann http://localhost:8000/
@@ -49,7 +49,7 @@ hineingereicht — `opts.now`, `opts.rng`, das Storage-Objekt mit
 `getItem`/`setItem`. Die Sprache gehört in dieselbe Reihe: sie wird als
 Parameter hineingereicht, `logic.js` liest sie nie selbst aus einem Profil.
 Genau das macht Scheduler, Speicherschicht und Textbildung ohne Browser
-testbar, und genau daran hängen die 225 Tests.
+testbar, und genau daran hängen die 226 Tests.
 
 Die einzige erlaubte Ausnahme ist `typeof self !== 'undefined' ? self : this`
 in der UMD-Hülle. `logic.js` muss außerdem CommonJS-kompatibel bleiben — kein
@@ -312,7 +312,21 @@ sind mehrfach falsch umgesetzt worden:
   und Auffrischungen gleichermaßen: eine geparkte Reihe darf nicht durch den
   Auffrischungsplan zurückkommen. Das freie Weiterüben zieht aus derselben
   Auswahl.
-- **Eine Auswahländerung wertet keine Karte und stellt die Uhr nicht.**
+- **`task.id` ist eindeutig, `task.key` nicht.** Mal und Geteilt teilen sich die
+  Kartenschlüssel: `7x7` ist zugleich 7 × 7 und 49 : 7. Was Aufgaben
+  *vergleicht* — die Abschlüsse der Erkenner, das Log —, nimmt
+  `session.currentKey`, und das ist `session.task.id`. Was eine *Karte* anfasst,
+  nimmt `session.task.key` **zusammen mit** `session.task.mode`. Mit `key` als
+  Kennung wertete ein verspätetes „49“ aus der Mal-Aufgabe die Geteilt-Karte
+  falsch; `modes.js` prüft genau das. Auch `session.recent` ist deshalb je
+  Übungsart getrennt.
+- **Divisionskarten liegen in `divCards`, nie in `cards`.** `pickNext` läuft
+  über alle Schlüssel der übergebenen Karten, in `cards` würden sie sich unter
+  das Einmaleins mischen. Der Weg zu den Karten ist `ML.cardsFor(profile,
+  mode)`. Gewertet wird nach der Übungsart der Aufgabe, nicht nach der gerade
+  im Menü eingestellten.
+- **Eine Auswahländerung wertet keine Karte und stellt die Uhr nicht.** Das gilt
+  für Zahlenreihen (`setRows`) und Übungsarten (`setModes`).
   Dieselbe Regel wie beim Sprachwechsel: sie passiert im offenen Menü, wo die
   Uhr steht, und `closeMenu` startet sie. Die einzige Sonderbewegung liegt in
   `closeMenu`: gehört die wartende Aufgabe nicht mehr zur Auswahl, wird sie
@@ -321,10 +335,10 @@ sind mehrfach falsch umgesetzt worden:
   dort schaut das Kind auf die Lösung einer bereits gegebenen Antwort.
   Karten ruhender Reihen behalten Box, Zeiten und Trefferquote.
 - **`openCount`, `boxDistribution` und das freie Weiterüben rechnen über die
-  Auswahl, `cardViews` über alle 100.** Die Anzeige „noch n von m offen"
+  Auswahl — Reihen und Übungsarten —, `cardViews` über alle 100 einer Übungsart.** Die Anzeige „noch n von m offen"
   erreichte sonst nie die Null, und im Raster verschwände der geparkte
   Fortschritt, den man gerade sehen will. `trainer.progress` und `stats.open`
-  tragen deshalb `{total}` statt einer festen 100.
+  tragen deshalb `{total}` (aus `ML.openTotal`) statt einer festen 100.
 - **Ein kaputtes `settings.rows` heilt auf „alle Reihen", nicht auf „keine".**
   `ML.normalizeRows` erzwingt das an jeder Eingangsstelle, und `ML.toggleRow`
   lässt die letzte Reihe stehen. Eine leere Auswahl hieße: kein Kartenpool,
@@ -334,7 +348,7 @@ sind mehrfach falsch umgesetzt worden:
   fehlendes `settings.lang` wird beim Lesen geheilt, nicht durch einen
   Versionssprung erzwungen, und es wird auf `de` geheilt: bestehende Stände
   stammen aus der einsprachigen Fassung, unabhängig davon, was der Browser
-  meldet. Für `settings.rows` gilt dasselbe.
+  meldet. Für `settings.rows`, `settings.modes` und `divCards` gilt dasselbe.
 - **`refreshDue` wird gerechnet, nicht am Text erkannt.** Das Flag kommt aus
   `card.due` und `now`, der Text daraus — nicht umgekehrt. Ein Vergleich gegen
   „Auffrischung fällig" liefert in jeder anderen Sprache `false` und der
@@ -441,9 +455,9 @@ headless Chrome mit `--remote-debugging-port` und steuert es aus Node über den
 eingebauten `WebSocket` (ab Node 21 global, also ohne Abhängigkeit) — die
 Vorgabe „keine Abhängigkeiten“ gilt auch für ihn. `mocks.js` stellt Erkenner,
 Pegel-Detektor und Vorlesen nach. Die Prüfungen gegen `window.__app` liegen in
-`scenario.js` (Spracheingabe), `flow.js` (Ablauf, Menü, Vorlesen), `damaged.js`
-und `blocked.js` (kaputter und gesperrter Speicher); jede Datei bekommt eine
-frische Seite. Berichte über UI-Verhalten sind ohne solche Messung nicht
+`scenario.js` (Spracheingabe), `flow.js` (Ablauf, Menü, Vorlesen), `modes.js`
+(Übungsarten wählen und mischen), `damaged.js` und `blocked.js` (kaputter und
+gesperrter Speicher); jede Datei bekommt eine frische Seite. Berichte über UI-Verhalten sind ohne solche Messung nicht
 belastbar — mehrfach sahen Fixes im Code korrekt aus und wirkten trotzdem
 nicht.
 
@@ -520,6 +534,8 @@ aufweicht, macht aus dem Schweigen einen sichtbaren Schlüsselnamen im Menü.
 - `docs/superpowers/specs/…-einmaleins-trainer-design.md` — die verbindliche Spec
 - `docs/superpowers/specs/…-mehrsprachigkeit-design.md` — die verbindliche Spec
   der Sprachschicht: Paketaufbau, Übersetzer, Parser, Umschaltreihenfolge
+- `docs/superpowers/specs/…-division-addition-design.md` — die verbindliche Spec
+  der Übungsarten
 - `docs/superpowers/plans/…-einmaleins-trainer.md` — der Umsetzungsplan.
   **Achtung:** Er enthält an mehreren Stellen Code, der sich als fehlerhaft
   erwiesen hat und im Repo korrigiert wurde. Bei Abweichung gilt der Code.

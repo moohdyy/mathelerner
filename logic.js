@@ -13,7 +13,7 @@
      place it is written down; the menu reads it from here. Every commit that
      touches index.html or logic.js raises it exactly once — patch for fixes,
      minor for new behaviour. See CLAUDE.md. */
-  var VERSION = '1.0.10';
+  var VERSION = '1.1.0';
 
   /* ===================================================================
      Section 0 — languages
@@ -124,11 +124,12 @@
         'menu.namePlaceholder': 'Name',
         'menu.add': 'Anlegen',
         'menu.settings': 'Einstellungen',
+        'menu.modes': 'Übungsarten',
         'menu.rows': 'Zahlenreihen',
         'menu.threshold': 'Zeitschwelle in Sekunden',
         'menu.language': 'Sprache',
         'menu.progress': 'Fortschritt',
-        'menu.allCards': 'Alle 100 Aufgaben',
+        'menu.allCards': 'Alle Aufgaben',
         'menu.close': 'Zurück zum Üben',
         'menu.version': 'Version {version}',
 
@@ -153,14 +154,19 @@
           'zurück. Falsch — zurück in Box 0. Ein ↻ statt des Hakens heißt: Diese ' +
           'gemeisterte Aufgabe ist zur Auffrischung fällig.',
         'grid.hint': 'Tippe eine Aufgabe an, um zu sehen, wie sie steht.',
+        'grid.divHint': 'Zeile: Ergebnis, Spalte: Teiler.',
+
+        'mode.mul': 'Mal',
+        'mode.div': 'Geteilt',
+        'modes.lastOne': 'Mindestens eine Übungsart muss ausgewählt bleiben.',
 
         'rows.hint': 'Abgefragt wird eine Aufgabe nur, wenn beide Zahlen ausgewählt sind. ' +
           'Wer die 1 und die 10 abwählt, sieht keine Aufgabe mehr mit einer 1 oder 10.',
         'rows.all': 'alle',
         'rows.hard': 'nur schwere',
         'rows.rowLabel': 'Reihe {n}',
-        'rows.count': { one: '1 von 100 Aufgaben ausgewählt',
-                        other: '{n} von 100 Aufgaben ausgewählt' },
+        'rows.count': { one: '1 von {total} Aufgaben ausgewählt',
+                        other: '{n} von {total} Aufgaben ausgewählt' },
         'rows.lastOne': 'Mindestens eine Zahl muss ausgewählt bleiben.',
 
         'trainer.answerLabel': 'Antwort',
@@ -247,11 +253,12 @@
         'menu.namePlaceholder': 'Name',
         'menu.add': 'Create',
         'menu.settings': 'Settings',
+        'menu.modes': 'Practice',
         'menu.rows': 'Number rows',
         'menu.threshold': 'Time threshold in seconds',
         'menu.language': 'Language',
         'menu.progress': 'Progress',
-        'menu.allCards': 'All 100 questions',
+        'menu.allCards': 'All questions',
         'menu.close': 'Back to practice',
         'menu.version': 'Version {version}',
 
@@ -276,14 +283,19 @@
           'back either. Wrong — back to box 0. A ↻ instead of the tick means: this ' +
           'mastered question is due for a refresher.',
         'grid.hint': 'Tap a question to see how it is doing.',
+        'grid.divHint': 'Row: result, column: divisor.',
+
+        'mode.mul': 'Times',
+        'mode.div': 'Divide',
+        'modes.lastOne': 'At least one kind of practice has to stay selected.',
 
         'rows.hint': 'A question is only asked when both of its numbers are selected. ' +
           'Switch off the 1 and the 10 and no question holds a 1 or a 10 any more.',
         'rows.all': 'all',
         'rows.hard': 'hard ones only',
         'rows.rowLabel': 'row {n}',
-        'rows.count': { one: '1 of 100 questions selected',
-                        other: '{n} of 100 questions selected' },
+        'rows.count': { one: '1 of {total} questions selected',
+                        other: '{n} of {total} questions selected' },
         'rows.lastOne': 'At least one number has to stay selected.',
 
         'trainer.answerLabel': 'Answer',
@@ -1124,6 +1136,12 @@
     return cards;
   }
 
+  // An array passes for an object, but whatever is set on it by name vanishes in
+  // JSON.stringify — the progress would be gone with the next save.
+  function isCardSet(value) {
+    return !!value && typeof value === 'object' && !Array.isArray(value);
+  }
+
   function loadState(storage) {
     var raw;
     try { raw = storage.getItem(STORAGE_KEY); } catch (e) { return defaultState(); }
@@ -1140,7 +1158,7 @@
     var ids = Object.keys(parsed.profiles);
     for (var i = 0; i < ids.length; i++) {
       var pr = parsed.profiles[ids[i]];
-      if (pr && typeof pr === 'object' && pr.cards && typeof pr.cards === 'object' &&
+      if (pr && typeof pr === 'object' && isCardSet(pr.cards) &&
           pr.settings && typeof pr.settings === 'object' &&
           pr.stats && typeof pr.stats === 'object') {
         // STATE_VERSION stays 1 on purpose: a bump would discard every
@@ -1162,7 +1180,7 @@
         // states do not have: they heal to "multiplication only" and fresh
         // cards, the existing multiplication cards stay untouched.
         pr.settings.modes = normalizeModes(pr.settings.modes);
-        if (!pr.divCards || typeof pr.divCards !== 'object') pr.divCards = {};
+        if (!isCardSet(pr.divCards)) pr.divCards = {};
         healCards(pr.divCards);
         healCards(pr.cards);
         healthy[ids[i]] = pr;
@@ -1305,9 +1323,10 @@
   // and a sentence that states everything worth knowing.
   function cardView(card, key, now, lang, selected, mode) {
     var ab = parseCardKey(key);
+    var cardMode = mode === 'div' ? 'div' : 'mul';
     var box = clampBox(card.box);
     var names = boxNames(lang);
-    var parts = [task(mode === 'div' ? 'div' : 'mul', key, lang).text, t(lang, 'card.box', { name: names[box], box: box })];
+    var parts = [task(cardMode, key, lang).text, t(lang, 'card.box', { name: names[box], box: box })];
     var time = timeText(card.bestMs, lang);
     if (time !== null) parts.push(t(lang, 'card.bestTime', { time: time }));
     parts.push(scoreText(card, lang));
@@ -1315,7 +1334,7 @@
     if (refresh !== null) parts.push(refresh);
     if (selected === false) parts.push(t(lang, 'card.resting'));
     return {
-      key: key, mode: mode === 'div' ? 'div' : 'mul', a: ab.a, b: ab.b,
+      key: key, mode: cardMode, a: ab.a, b: ab.b,
       box: box, name: names[box],
       refreshDue: refreshDue(card, now),
       selected: selected !== false,
