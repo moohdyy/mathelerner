@@ -13,7 +13,7 @@
      place it is written down; the menu reads it from here. Every commit that
      touches index.html or logic.js raises it exactly once — patch for fixes,
      minor for new behaviour. See CLAUDE.md. */
-  var VERSION = '1.3.0';
+  var VERSION = '1.3.1';
 
   /* ===================================================================
      Section 0 — languages
@@ -110,7 +110,7 @@
         'card.notSeen': 'noch nicht drangekommen',
         'card.score': '{correct} von {seen} richtig',
         'card.refreshDue': 'Auffrischung fällig',
-        'card.resting': 'ruht — Reihe nicht ausgewählt',
+        'card.resting': 'ruht — nicht ausgewählt',
         'card.refreshIn': { one: 'Auffrischung in {n} Tag',
                             other: 'Auffrischung in {n} Tagen' },
         'time.seconds': '{value} s',
@@ -248,7 +248,7 @@
         'card.notSeen': 'not come up yet',
         'card.score': '{correct} of {seen} correct',
         'card.refreshDue': 'refresher due',
-        'card.resting': 'resting — row not selected',
+        'card.resting': 'resting — not selected',
         'card.refreshIn': { one: 'refresher in {n} day',
                             other: 'refresher in {n} days' },
         'time.seconds': '{value} s',

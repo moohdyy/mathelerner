@@ -3,12 +3,12 @@
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const http = require('node:http');
+const os = require('node:os');
 const path = require('node:path');
 
 // Without an argument the checks run against the worktree this file sits in —
 // that is the normal case now that the harness lives in the repository.
 const ROOT = process.argv[2] || path.resolve(__dirname, '..', '..');
-const PORT = 8099, DEBUG_PORT = 9222;
 const MOCKS = fs.readFileSync(path.join(__dirname, 'mocks.js'), 'utf8');
 
 const SCENARIOS = [
@@ -45,10 +45,15 @@ const server = http.createServer((req, res) => {
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
-async function cdpTargets() {
+// Chrome picks a free debugging port itself and writes it into its profile.
+// Together with the free port of the server several runs — other worktrees,
+// other sessions — can go on side by side without talking to each other's page.
+async function cdpTargets(profileDir) {
   for (let i = 0; i < 60; i++) {
     try {
-      const r = await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/list`);
+      const port = fs.readFileSync(path.join(profileDir, 'DevToolsActivePort'), 'utf8')
+        .split('\n')[0];
+      const r = await fetch(`http://127.0.0.1:${port}/json/list`);
       const list = await r.json();
       const page = list.find(t => t.type === 'page');
       if (page) return page;
@@ -81,17 +86,17 @@ function connect(url) {
 }
 
 (async () => {
-  await new Promise(r => server.listen(PORT, r));
-  const profileDir = fs.mkdtempSync('/tmp/cdp-profile-');
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cdp-profile-'));
   const chrome = spawn('google-chrome', [
-    '--headless=new', `--remote-debugging-port=${DEBUG_PORT}`,
+    '--headless=new', '--remote-debugging-port=0',
     `--user-data-dir=${profileDir}`, '--no-first-run', '--no-default-browser-check',
-    '--disable-gpu', `http://127.0.0.1:${PORT}/`
+    '--disable-gpu', `http://127.0.0.1:${server.address().port}/`
   ], { stdio: 'ignore' });
 
   let cdp;
   try {
-    const target = await cdpTargets();
+    const target = await cdpTargets(profileDir);
     cdp = connect(target.webSocketDebuggerUrl);
     await cdp.ready;
     await cdp.send('Runtime.enable');
@@ -145,7 +150,14 @@ function connect(url) {
     process.exitCode = bad.length === 0 ? 0 : 1;
   } finally {
     if (cdp) cdp.close();
-    chrome.kill();
+    // The profile is about 90 MB and /tmp usually lives in memory. Chrome keeps
+    // writing until it is gone, so wait for that before deleting.
+    if (chrome.exitCode === null && chrome.signalCode === null) {
+      const gone = new Promise(r => chrome.once('exit', r));
+      chrome.kill();
+      await gone;
+    }
+    fs.rmSync(profileDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     // server.close() only stops NEW connections; it waits for the open ones,
     // and one of Chrome's keep-alive sockets survives chrome.kill() long
     // enough to hold the process for ever. Measured: after the run the only

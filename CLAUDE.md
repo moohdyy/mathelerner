@@ -372,7 +372,7 @@ sind mehrfach falsch umgesetzt worden:
   **ungewertet** verworfen und `nextQuestion` zieht eine neue — die stellt die
   Uhr ohnehin. Eine wartende Bestätigung (`awaitingAck`) behält ihre Aufgabe;
   dort schaut das Kind auf die Lösung einer bereits gegebenen Antwort.
-  Karten ruhender Reihen behalten Box, Zeiten und Trefferquote.
+  Ruhende Karten behalten Box, Zeiten und Trefferquote.
 - **`openCount`, `boxDistribution` und das freie Weiterüben rechnen über die
   Auswahl — Reihen und Übungsarten —, `cardViews` über alle 100 einer Übungsart.** Die Anzeige „noch n von m offen"
   erreichte sonst nie die Null, und im Raster verschwände der geparkte
