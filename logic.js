@@ -13,7 +13,7 @@
      place it is written down; the menu reads it from here. Every commit that
      touches index.html or logic.js raises it exactly once — patch for fixes,
      minor for new behaviour. See CLAUDE.md. */
-  var VERSION = '1.1.2';
+  var VERSION = '1.2.0';
 
   /* ===================================================================
      Section 0 — languages
@@ -127,6 +127,7 @@
         'menu.settings': 'Einstellungen',
         'menu.modes': 'Übungsarten',
         'menu.rows': 'Zahlenreihen',
+        'menu.ranges': 'Zahlenraum für Plus',
         'menu.threshold': 'Zeitschwelle in Sekunden',
         'menu.language': 'Sprache',
         'menu.progress': 'Fortschritt',
@@ -159,6 +160,7 @@
 
         'mode.mul': 'Mal',
         'mode.div': 'Geteilt',
+        'mode.add': 'Plus',
         'modes.lastOne': 'Mindestens eine Übungsart muss ausgewählt bleiben.',
 
         'rows.hint': 'Abgefragt wird eine Aufgabe nur, wenn beide Zahlen ausgewählt sind. ' +
@@ -170,6 +172,11 @@
         'rows.count': { one: '1 von {total} Aufgaben ausgewählt',
                         other: '{n} von {total} Aufgaben ausgewählt' },
         'rows.lastOne': 'Mindestens eine Zahl muss ausgewählt bleiben.',
+
+        'range.20': 'bis 20',
+        'range.100': '20 bis 100',
+        'ranges.lastOne': 'Mindestens ein Zahlenraum muss ausgewählt bleiben.',
+        'practice.today': 'Plus heute: {n}, davon {correct} richtig',
 
         'trainer.answerLabel': 'Antwort',
         'trainer.ok': 'OK',
@@ -258,6 +265,7 @@
         'menu.settings': 'Settings',
         'menu.modes': 'Practice',
         'menu.rows': 'Number rows',
+        'menu.ranges': 'Number range for plus',
         'menu.threshold': 'Time threshold in seconds',
         'menu.language': 'Language',
         'menu.progress': 'Progress',
@@ -290,6 +298,7 @@
 
         'mode.mul': 'Times',
         'mode.div': 'Divide',
+        'mode.add': 'Plus',
         'modes.lastOne': 'At least one kind of practice has to stay selected.',
 
         'rows.hint': 'A question is only asked when both of its numbers are selected. ' +
@@ -301,6 +310,11 @@
         'rows.count': { one: '1 of {total} questions selected',
                         other: '{n} of {total} questions selected' },
         'rows.lastOne': 'At least one number has to stay selected.',
+
+        'range.20': 'up to 20',
+        'range.100': '20 to 100',
+        'ranges.lastOne': 'At least one range has to stay selected.',
+        'practice.today': 'Plus today: {n}, {correct} correct',
 
         'trainer.answerLabel': 'Answer',
         'trainer.ok': 'OK',
@@ -721,7 +735,7 @@
   }
 
   // The kinds of exercise. A card mode owns a card set in the profile; MODES
-  // may later hold kinds without cards, so everything that walks over cards
+  // also holds addition, which has none, so everything that walks over cards
   // iterates CARD_MODES (intersected with the chosen modes), never MODES.
   var MODES = ['mul', 'div', 'add'];
   var CARD_MODES = ['mul', 'div'];
@@ -812,7 +826,10 @@
     return out;
   }
 
+  // Addition owns no cards. It gets an empty set of its own rather than the
+  // multiplication cards, so that no slip can ever grade one of those.
   function cardsFor(profile, mode) {
+    if (mode === 'add') return {};
     return (mode === 'div' ? profile.divCards : profile.cards) || {};
   }
 

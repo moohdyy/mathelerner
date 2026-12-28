@@ -9,7 +9,7 @@ Arbeiten am Code wichtig ist und sich nicht aus einer einzelnen Datei ergibt.
 ## Kommandos
 
 ```
-node --test test/*.test.js           # gesamte Suite (aktuell 237 Tests)
+node --test test/*.test.js           # gesamte Suite (aktuell 238 Tests)
 node --test test/parser.test.js      # eine einzelne Datei
 node test/browser/run.js             # die Browser-Prüfungen für index.html
 python3 -m http.server 8000          # zum Ausprobieren, dann http://localhost:8000/
@@ -49,7 +49,7 @@ hineingereicht — `opts.now`, `opts.rng`, das Storage-Objekt mit
 `getItem`/`setItem`. Die Sprache gehört in dieselbe Reihe: sie wird als
 Parameter hineingereicht, `logic.js` liest sie nie selbst aus einem Profil.
 Genau das macht Scheduler, Speicherschicht und Textbildung ohne Browser
-testbar, und genau daran hängen die 237 Tests.
+testbar, und genau daran hängen die 238 Tests.
 
 Die einzige erlaubte Ausnahme ist `typeof self !== 'undefined' ? self : this`
 in der UMD-Hülle. `logic.js` muss außerdem CommonJS-kompatibel bleiben — kein
@@ -325,8 +325,19 @@ sind mehrfach falsch umgesetzt worden:
   das Einmaleins mischen. Der Weg zu den Karten ist `ML.cardsFor(profile,
   mode)`. Gewertet wird nach der Übungsart der Aufgabe, nicht nach der gerade
   im Menü eingestellten.
+- **Plus wertet nie eine Karte.** Es hat keine: `submitAnswer` zählt bei `'add'`
+  nur die Tagesübung (`ML.countPractice`) und ruft `gradeAnswer` nicht auf.
+  `ML.cardsFor(profile, 'add')` liefert ein leeres Objekt statt `cards`, damit
+  auch ein Versehen keine Mal-Karte trifft. Wer über Karten läuft, nimmt
+  `CARD_MODES`, nie `MODES`. Der Tag kommt aus `localDay()` in `index.html` und
+  wird bei jeder Antwort und jedem Zeichnen neu gefragt — die Seite kann über
+  Mitternacht offen bleiben; `toISOString()` wäre UTC.
+- **Plus hat keine Uhr.** `clockRunning()` ist dort `false`, auch mit Mikrofon;
+  damit laufen weder Balken noch Gesamtfrist, und `#timerbar` ist verborgen. Eine
+  verschluckte Antwort meldet allein die Nachfrist nach dem Sprechende.
 - **Eine Auswahländerung wertet keine Karte und stellt die Uhr nicht.** Das gilt
-  für Zahlenreihen (`setRows`) und Übungsarten (`setModes`).
+  für Zahlenreihen (`setRows`), Übungsarten (`setModes`) und die Zahlenräume von
+  Plus (`setAddRanges`).
   Dieselbe Regel wie beim Sprachwechsel: sie passiert im offenen Menü, wo die
   Uhr steht, und `closeMenu` startet sie. Die einzige Sonderbewegung liegt in
   `closeMenu`: gehört die wartende Aufgabe nicht mehr zur Auswahl, wird sie
@@ -348,7 +359,8 @@ sind mehrfach falsch umgesetzt worden:
   fehlendes `settings.lang` wird beim Lesen geheilt, nicht durch einen
   Versionssprung erzwungen, und es wird auf `de` geheilt: bestehende Stände
   stammen aus der einsprachigen Fassung, unabhängig davon, was der Browser
-  meldet. Für `settings.rows`, `settings.modes` und `divCards` gilt dasselbe.
+  meldet. Für `settings.rows`, `settings.modes`,
+  `settings.addRanges`, `divCards` und `practice` gilt dasselbe.
 - **`refreshDue` wird gerechnet, nicht am Text erkannt.** Das Flag kommt aus
   `card.due` und `now`, der Text daraus — nicht umgekehrt. Ein Vergleich gegen
   „Auffrischung fällig" liefert in jeder anderen Sprache `false` und der
@@ -456,7 +468,7 @@ eingebauten `WebSocket` (ab Node 21 global, also ohne Abhängigkeit) — die
 Vorgabe „keine Abhängigkeiten“ gilt auch für ihn. `mocks.js` stellt Erkenner,
 Pegel-Detektor und Vorlesen nach. Die Prüfungen gegen `window.__app` liegen in
 `scenario.js` (Spracheingabe), `flow.js` (Ablauf, Menü, Vorlesen), `modes.js`
-(Übungsarten wählen und mischen), `damaged.js` und `blocked.js` (kaputter und
+(Übungsarten wählen und mischen), `addition.js` (Plus), `damaged.js` und `blocked.js` (kaputter und
 gesperrter Speicher); jede Datei bekommt eine frische Seite. Berichte über UI-Verhalten sind ohne solche Messung nicht
 belastbar — mehrfach sahen Fixes im Code korrekt aus und wirkten trotzdem
 nicht.

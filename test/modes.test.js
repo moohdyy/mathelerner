@@ -169,3 +169,11 @@ test('the daily counter starts over on a new day', () => {
   assert.deepStrictEqual(ML.countPractice(e, { day: '2026-12-29', correct: true }),
                          { day: '2026-12-29', answered: 1, correct: 1 });
 });
+test('plus has no cards, so it can never reach one of multiplication', () => {
+  const p = profile(['mul', 'add']);
+  assert.deepStrictEqual(ML.cardsFor(p, 'add'), {});
+  ML.cardsFor(p, 'add')['7x8'] = 'stray';
+  assert.deepStrictEqual(ML.cardsFor(p, 'add'), {}, 'a fresh object each time');
+  assert.strictEqual(ML.cardsFor(p, 'mul'), p.cards);
+  assert.notStrictEqual(p.cards['7x8'], 'stray');
+});

@@ -337,7 +337,7 @@ test('missing or broken practice and addition ranges heal without touching the c
       { version: 1, activeProfile: 'p1', profiles: { p1: p } }) })).profiles.p1;
   };
   const fresh = { add: { day: '', answered: 0, correct: 0 } };
-  for (const bad of [undefined, null, { add: 'x' }, { add: { day: 5, answered: NaN } }]) {
+  for (const bad of [undefined, null, [], { add: 'x' }, { add: { day: 5, answered: NaN } }]) {
     const p = load((q) => { if (bad === undefined) delete q.practice; else q.practice = bad; });
     assert.deepStrictEqual(p.practice, fresh);
     assert.strictEqual(p.cards['7x8'].box, 2);

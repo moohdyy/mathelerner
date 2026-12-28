@@ -204,7 +204,13 @@
     #mic-status.processing i { opacity: .9; }
     #mic-status.processing i:nth-child(odd) { transform: scaleY(.62); }
   }
-  #progress { font-size: .9rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  #progress {
+    font-size: .9rem; color: var(--muted); font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+  /* With cards and plus together the line is too long for a phone. It then
+     breaks between the two parts, never inside one. */
+  #progress span { white-space: nowrap; }
   #storage-warning {
     font-size: .9rem; color: var(--bad); text-align: center; max-width: 32ch;
   }
@@ -287,10 +293,10 @@
     color: var(--bg); font-size: .8em; line-height: 1;
   }
 
-  /* The settings that belong to cards, and the grids inside them. Both are
-     columns of their own: as a child of #menu each of them counts as ONE item,
+  /* The settings that belong to cards, the grids inside them, and the settings
+     of plus. Columns of their own: as a child of #menu each counts as ONE item,
      so its children would otherwise lose the gap between them. */
-  #card-settings, #card-grids {
+  #card-settings, #card-grids, #add-settings {
     display: flex; flex-direction: column; gap: 1.4rem; align-items: flex-start;
     width: 100%;
   }
@@ -300,22 +306,24 @@
      asked. Two signals again, never colour alone: a selected row is drawn
      with a solid border in the text colour, a resting one with a dashed
      border and muted digits. At least 2.75rem so a child's finger hits it. */
-  #row-picker, #mode-picker { display: flex; flex-wrap: wrap; gap: .4rem; }
+  #row-picker, #mode-picker, #range-picker { display: flex; flex-wrap: wrap; gap: .4rem; }
   #menu #row-picker button {
     width: 2.75rem; height: 2.75rem; padding: 0;
     font-size: 1rem; font-variant-numeric: tabular-nums;
   }
-  /* The kinds of exercise: the same switch, only as wide as its word. */
-  #menu #mode-picker button { min-height: 2.75rem; padding: 0 1rem; }
-  #menu #row-picker button, #menu #mode-picker button {
+  /* Kinds of exercise and number ranges: the same switch, only as wide as its
+     words. */
+  #menu #mode-picker button, #menu #range-picker button { min-height: 2.75rem; padding: 0 1rem; }
+  #menu #row-picker button, #menu #mode-picker button, #menu #range-picker button {
     color: var(--muted); border-style: dashed;
   }
   #menu #row-picker button[aria-pressed="true"],
-  #menu #mode-picker button[aria-pressed="true"] {
+  #menu #mode-picker button[aria-pressed="true"],
+  #menu #range-picker button[aria-pressed="true"] {
     color: var(--fg); border-color: var(--fg); border-style: solid;
   }
-  #rows-count { font-size: .9rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-  #rows-note, #modes-note { font-size: .9rem; color: var(--warn); }
+  #rows-count, #practice-today { font-size: .9rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  #rows-note, #modes-note, #ranges-note { font-size: .9rem; color: var(--warn); }
   #rows-hint { font-size: .9rem; color: var(--muted); line-height: 1.6; max-width: 46ch; }
 
   #box-legend {
@@ -418,6 +426,17 @@
   <div>
     <label for="language" data-i18n="menu.language"></label>
     <select id="language"></select>
+  </div>
+
+  <!-- Everything that only means something to plus. Above the cards, whose part
+       ends in the long grids and would bury it. -->
+  <div id="add-settings">
+    <div>
+      <span class="label" aria-hidden="true" data-i18n="menu.ranges"></span>
+      <div id="range-picker" role="group" data-i18n-aria-label="menu.ranges"></div>
+    </div>
+    <p id="ranges-note" aria-live="polite" hidden></p>
+    <p id="practice-today"></p>
   </div>
 
   <!-- Everything that only means something to exercises with cards. -->
@@ -525,6 +544,11 @@
     language: document.getElementById('language'),
     modePicker: document.getElementById('mode-picker'),
     modesNote: document.getElementById('modes-note'),
+    cardSettings: document.getElementById('card-settings'),
+    addSettings: document.getElementById('add-settings'),
+    rangePicker: document.getElementById('range-picker'),
+    rangesNote: document.getElementById('ranges-note'),
+    practiceToday: document.getElementById('practice-today'),
     rowPicker: document.getElementById('row-picker'),
     rowsAll: document.getElementById('rows-all'),
     rowsHard: document.getElementById('rows-hard'),
@@ -559,8 +583,7 @@
   }
 
   // The questions asked last, apart per kind of exercise: the same card key is a
-  // different question in each. Every kind has a list, also one that is not
-  // offered yet: submitAnswer relies on it.
+  // different question in each. Every kind has a list: submitAnswer relies on it.
   function noRecent() {
     var recent = {};
     ML.MODES.forEach(function (mode) { recent[mode] = []; });
@@ -658,6 +681,23 @@
   function modes() { return ML.normalizeModes(profile().settings.modes); }
   // Those of them that have cards — the ones the menu can show progress for.
   function cardModes() { return ML.chosenCardModes(profile().settings); }
+  function plusChosen() { return modes().indexOf('add') !== -1; }
+  // The number ranges of plus, healed the same way.
+  function addRanges() { return ML.normalizeAddRanges(profile().settings.addRanges); }
+
+  // Today as the child's calendar has it. Not toISOString(): that is UTC, and the
+  // counter would start over at the wrong hour.
+  // Asked anew every time — the page may stay open past midnight.
+  function localDay() {
+    var now = new Date();
+    function two(n) { return (n < 10 ? '0' : '') + n; }
+    return now.getFullYear() + '-' + two(now.getMonth() + 1) + '-' + two(now.getDate());
+  }
+
+  function practiceText() {
+    var today = ML.practiceToday(profile().practice.add, localDay());
+    return t('practice.today', { n: today.answered, correct: today.correct });
+  }
 
   // How long the flash lasts. Has to match the two CSS animations — they are
   // set to .72s.
@@ -711,10 +751,11 @@
   // The single question of whether the clock may run at all right now.
   // `session.startedAt === 0` means "not running yet" — the question is being
   // read out. Behind the open menu and during the error display nothing runs
-  // either.
+  // either. Plus never has a clock: it is practice, there is no card to move.
   function clockRunning() {
     return session.currentKey !== null && !session.awaitingAck
-        && el.menu.hidden && session.startedAt !== 0;
+        && el.menu.hidden && session.startedAt !== 0
+        && session.task.mode !== 'add';
   }
 
   function stopClock() {
@@ -828,9 +869,21 @@
     submitAnswer(null, elapsed, threshold, true);
   }
 
+  // One part for the cards, one for plus, each only when it is chosen.
   function render() {
-    el.progress.textContent = t('trainer.progress', {
-      n: ML.openCount(profile()), total: ML.openTotal(profile())
+    var parts = [];
+    if (cardModes().length > 0) {
+      parts.push(t('trainer.progress', {
+        n: ML.openCount(profile()), total: ML.openTotal(profile())
+      }));
+    }
+    if (plusChosen()) parts.push(practiceText());
+    el.progress.textContent = '';
+    parts.forEach(function (text, i) {
+      if (i > 0) el.progress.appendChild(document.createTextNode(' · '));
+      var part = document.createElement('span');
+      part.textContent = text;
+      el.progress.appendChild(part);
     });
   }
 
@@ -860,8 +913,9 @@
       return;
     }
 
-    // Only real refreshes scheduled by pickNext count against the quota.
-    if (!drawn.fromFreePlay &&
+    // Only real refreshes scheduled by pickNext count against the quota. Plus has
+    // no card that could be one.
+    if (!drawn.fromFreePlay && drawn.mode !== 'add' &&
         ML.cardsFor(p, drawn.mode)[drawn.key].box === ML.BOX_MASTERED) {
       session.refreshesShown++;
     }
@@ -877,6 +931,7 @@
     session.recognitionLost = false;
 
     el.question.textContent = session.task.text;
+    el.timerbar.hidden = session.task.mode === 'add';
     el.answer.value = '';
     el.feedback.textContent = '';
     el.confirm.textContent = t('trainer.ok');
@@ -948,6 +1003,12 @@
     if (session.fromFreePlay) {
       // Per spec free practice runs without any box effect: the card is not
       // graded, there is only the feedback.
+      p.stats.totalAnswers++;
+    } else if (task.mode === 'add') {
+      // Plus has no cards: it counts the practice of the day and grades nothing.
+      p.practice.add = ML.countPractice(p.practice.add, {
+        day: localDay(), correct: correct
+      });
       p.stats.totalAnswers++;
     } else {
       var cards = ML.cardsFor(p, task.mode);
@@ -2310,12 +2371,11 @@
     detail.classList.add('active');
   });
 
-  // The picker for the kinds of exercise, built like the row picker below. It
-  // offers what has cards — a kind without them needs its own settings first.
+  // The picker for the kinds of exercise, built like the row picker below.
   function renderModes() {
     var chosen = modes();
     el.modePicker.innerHTML = '';
-    ML.CARD_MODES.forEach(function (mode) {
+    ML.MODES.forEach(function (mode) {
       var button = document.createElement('button');
       button.type = 'button';
       button.textContent = t('mode.' + mode);
@@ -2323,6 +2383,9 @@
       button.setAttribute('aria-pressed', chosen.indexOf(mode) !== -1 ? 'true' : 'false');
       el.modePicker.appendChild(button);
     });
+    // What belongs to no chosen kind is not there at all.
+    el.cardSettings.hidden = cardModes().length === 0;
+    el.addSettings.hidden = !plusChosen();
   }
 
   // One way in for every change of the kinds of exercise. Like setRows it
@@ -2354,6 +2417,44 @@
       return;
     }
     setModes(next);
+  });
+
+  // The number ranges of plus and what was practised today.
+  function renderAddSettings() {
+    var chosen = addRanges();
+    el.rangePicker.innerHTML = '';
+    ML.ADD_RANGES.forEach(function (n) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = t('range.' + n);
+      button.setAttribute('data-range', n);
+      button.setAttribute('aria-pressed', chosen.indexOf(n) !== -1 ? 'true' : 'false');
+      el.rangePicker.appendChild(button);
+    });
+    el.practiceToday.textContent = practiceText();
+  }
+
+  // One way in for every change of the ranges. Like setModes it touches neither
+  // the counter nor the clock; closeMenu drops a question outside of them.
+  function setAddRanges(next) {
+    profile().settings.addRanges = ML.normalizeAddRanges(next);
+    persist();
+    el.rangesNote.hidden = true;
+    renderAddSettings();
+    render();
+  }
+
+  el.rangePicker.addEventListener('click', function (ev) {
+    var button = ev.target.closest('button[data-range]');
+    if (!button) return;
+    var current = addRanges();
+    var next = ML.toggleAddRange(current, button.getAttribute('data-range'));
+    if (next.join() === current.join()) {
+      el.rangesNote.textContent = t('ranges.lastOne');
+      el.rangesNote.hidden = false;
+      return;
+    }
+    setAddRanges(next);
   });
 
   // The row picker. Rebuilt whole on every change: ten buttons cost nothing,
@@ -2440,6 +2541,8 @@
     el.profileDelete.textContent = t('menu.delete');
     renderModes();
     el.modesNote.hidden = true;
+    renderAddSettings();
+    el.rangesNote.hidden = true;
     renderRows();
     el.rowsNote.hidden = true;
     renderStats();
@@ -2465,8 +2568,8 @@
 
   function closeMenu() {
     el.menu.hidden = true;
-    // A question whose row or kind was switched off in the menu must not be asked any
-    // more. It is dropped ungraded — changing the selection never changes a
+    // A question whose row, range or kind was switched off in the menu must not
+    // be asked any more. It is dropped ungraded — changing the selection never changes a
     // card. nextQuestion sets the clock, the reading and the microphone, so
     // nothing else happens here. A waiting acknowledgement keeps its question:
     // the child is looking at the solution of an answer already given.
@@ -2606,7 +2709,7 @@
                    relabelQuestion: relabelQuestion,
                    renderLanguageSelect: renderLanguageSelect,
                    rows: rows, setRows: setRows, renderRows: renderRows,
-                   modes: modes, setModes: setModes,
+                   modes: modes, setModes: setModes, setAddRanges: setAddRanges,
                    renderMenu: renderMenu, openMenu: openMenu, closeMenu: closeMenu,
                    renderGrid: renderGrid, renderStats: renderStats,
                    renderTtsButton: renderTtsButton, speak: speak,

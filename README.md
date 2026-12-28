@@ -12,8 +12,8 @@ Gemeisterte Aufgaben kommen nach 2, dann 7, dann 30 Tagen einmal zur Kontrolle
 wieder.
 
 Dazu gibt es die Umkehraufgaben: `42 : 7` zu `6 × 7`, ebenfalls 100 Karten mit
-eigenem Fortschritt und denselben Regeln. Mal und Geteilt lassen sich einzeln
-oder gemischt üben.
+eigenem Fortschritt und denselben Regeln. Und es gibt Plus bis 100, als reine
+Übung ohne Karten. Alle drei Übungsarten lassen sich einzeln oder gemischt üben.
 
 ## Nutzung
 
@@ -54,12 +54,12 @@ Marke wird er bernsteinfarben und dicker: die Antwort zählt weiterhin, die
 Aufgabe bleibt aber stehen — sie fällt dadurch aber auch nicht zurück. Ist der
 Balken leer, ist die Zeit um und die Aufgabe gilt als falsch. Die ganze
 Fläche leuchtet nach jeder Antwort kurz grün oder rot auf und trägt dabei ein
-✓ oder ✗ in der Mitte.
+✓ oder ✗ in der Mitte. Bei Plus gibt es keinen Balken und keine Frist.
 
 Unter „Alle Aufgaben“ steht, was die vier Boxen bedeuten — **neu**,
 **geübt**, **fast sicher**, **gemeistert** — wie viele Aufgaben in jeder
 stehen und wie eine Aufgabe von einer Box in die nächste wandert. Darunter
-zeigt je gewählter Übungsart ein 10×10-Raster jede einzelne Aufgabe: bei Mal ist
+zeigt für Mal und Geteilt, soweit gewählt, ein 10×10-Raster jede einzelne Aufgabe: bei Mal ist
 die Zeile der erste Faktor und die Spalte der zweite, bei Geteilt die Zeile das
 Ergebnis und die Spalte der Teiler. Jede Karte ist ein Gefäß, das sich mit jedem
 Treffer weiter füllt. Ein Tipp auf eine Zelle nennt Box, beste Zeit,
@@ -71,11 +71,26 @@ zwischen Geräten synchronisiert.
 
 ## Übungsarten
 
-Ganz oben unter „Einstellungen“ stehen die Schalter **Mal** und **Geteilt**. Sind
-beide an, kommen beide etwa gleich oft dran; mindestens einer bleibt immer an.
-Die Auswahl gehört zum Profil. Eine abgeschaltete Übungsart behält ihren
-Fortschritt, und die Anzeigen („noch n von m offen“, Boxen, langsamste Aufgaben)
-zählen nur die gewählten. Ein Wechsel wertet nie eine Karte.
+Ganz oben unter „Einstellungen“ stehen die Schalter **Mal**, **Geteilt** und
+**Plus**, beliebig kombinierbar. Die gewählten kommen etwa gleich oft dran;
+mindestens einer bleibt immer an. Die Auswahl gehört zum Profil. Eine
+abgeschaltete Übungsart behält ihren Fortschritt, und die Anzeigen („noch n von m
+offen“, Boxen, langsamste Aufgaben) zählen nur die gewählten. Das Menü zeigt nur,
+was zur Auswahl passt. Ein Wechsel wertet nie eine Karte.
+
+## Plus
+
+Plus-Aufgaben werden ausgewürfelt. Es geht um die Übung, nicht ums Abhaken: keine
+Boxen, keine Zeitschwelle, keine Frist. Nach einer falschen Antwort steht die
+Lösung da, bis „Weiter“ gedrückt wird. Gezählt wird nur der Tag — unten und im
+Menü steht „Plus heute: 24, davon 21 richtig“, am nächsten Tag beginnt es bei 0.
+
+Der **Zahlenraum für Plus** richtet sich nach dem Ergebnis: „bis 20“ heißt 2 bis
+20, „20 bis 100“ heißt 21 bis 100. Sind beide an, kommen beide etwa gleich oft
+dran; mindestens einer bleibt an. Die Zahlenreihen gelten für Plus nicht.
+
+Sind in der Mischung alle Karten gemeistert, geht es mit Plus weiter; „Alles
+gemeistert“ erscheint nur ohne Plus.
 
 ## Zahlenreihen
 
@@ -136,10 +151,11 @@ node --test test/*.test.js
 node test/browser/run.js
 ```
 
-Die 226 Tests der ersten Zeile decken ab: Zahlenparser in beiden Sprachen,
+Die 238 Tests der ersten Zeile decken ab: Zahlenparser in beiden Sprachen,
 Sprachpakete und Übersetzer, Scheduler, die zweistufige Zeitanzeige, Speicherschicht, der
 Anzeigezustand des Mikrofons, die Auswahl des gewerteten Werts aus einem
-Erkennungsergebnis, die Auswahl der Zahlenreihen und Übungsarten und
+Erkennungsergebnis, die Auswahl der Zahlenreihen und Übungsarten, die
+Plus-Aufgaben samt Tageszähler und
 die Fortschrittsanzeige in `logic.js`. Die zweite Zeile prüft `index.html` in
 headless Chrome.
 Sprachein- und -ausgabe werden manuell verifiziert — sie brauchen echte Browser
@@ -158,5 +174,6 @@ Diese Grenzen sind bewusste Entwurfsentscheidungen:
 
 - Kein Punktesystem, keine Abzeichen, keine Sounds oder Leaderboards
 - Keine erweiterte Multiplikationstabelle, keine Division mit Rest
+- Keine Auswertung, welche Plus-Aufgaben schwerfallen
 - Kein Export/Import von Fortschritt
 - Keine Synchronisation zwischen Geräten — der Fortschritt liegt im `localStorage` des einzelnen Browsers, pro Profil

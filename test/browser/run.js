@@ -15,6 +15,7 @@ const SCENARIOS = [
   { file: 'scenario.js' },
   { file: 'flow.js' },
   { file: 'modes.js' },
+  { file: 'addition.js' },
   { file: 'damaged.js', before: `
       localStorage.setItem('mathelerner.v1', JSON.stringify({
         version: 1, activeProfile: 'p1', profiles: { p1: {
