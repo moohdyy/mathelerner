@@ -254,3 +254,23 @@ test('openCount counts only the cards of selected rows', () => {
   p.cards['1x1'].box = ML.BOX_MASTERED;
   assert.strictEqual(ML.openCount(p), 3, 'a card outside the selection changes nothing');
 });
+
+test('broken cards and a broken threshold heal without touching healthy cards', () => {
+  const good = { ...ML.newCard(), box: 2, seen: 4, correct: 3 };
+  const raw = JSON.stringify({ version: 1, activeProfile: 'p1', profiles: { p1: {
+    name: 'A', created: 0, settings: { thresholdMs: null }, stats: {},
+    cards: { '7x8': good, '2x2': null, '3x3': { box: 'x' }, '4x4': { box: 9 } }
+  } } });
+  const p = ML.loadState({ getItem: () => raw }).profiles.p1;
+  assert.deepStrictEqual(p.cards['7x8'], good);
+  for (const key of ['2x2', '3x3', '4x4', '5x5']) {
+    assert.deepStrictEqual(p.cards[key], ML.newCard(), key);
+  }
+  assert.strictEqual(Object.keys(p.cards).length, 100);
+  assert.strictEqual(p.settings.thresholdMs, ML.DEFAULT_THRESHOLD_MS);
+});
+
+test('a missing storage object neither loads nor saves, and does not throw', () => {
+  assert.deepStrictEqual(ML.loadState(null), ML.defaultState());
+  assert.strictEqual(ML.saveState(null, ML.defaultState()), false);
+});

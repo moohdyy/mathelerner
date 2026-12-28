@@ -38,7 +38,8 @@
     this._live = false;
     var self = this;
     setTimeout(function () {
-      self._fire('error', { error: 'aborted' });
+      // Not every engine announces the abort before it ends.
+      if (!window.__probe.quietAbort) self._fire('error', { error: 'aborted' });
       self._fire('end');
     }, 0);
   };
@@ -84,8 +85,17 @@
 
   // ---- level detector: analyser reads window.__probe.level ----
   navigator.mediaDevices = navigator.mediaDevices || {};
+  // openStreams counts what was handed out and not stopped again.
+  window.__probe.openStreams = 0;
+  window.__probe.streamDelay = 0;
   navigator.mediaDevices.getUserMedia = function () {
-    return Promise.resolve({ getTracks: function () { return [{ stop: function () {} }]; } });
+    return new Promise(function (resolve) {
+      setTimeout(function () {
+        window.__probe.openStreams++;
+        var track = { stop: function () { window.__probe.openStreams--; } };
+        resolve({ getTracks: function () { return [track]; } });
+      }, window.__probe.streamDelay);
+    });
   };
   function FakeCtx() { }
   FakeCtx.prototype.createAnalyser = function () {
@@ -104,11 +114,33 @@
   window.AudioContext = FakeCtx;
   window.webkitAudioContext = FakeCtx;
 
-  // ---- no reading out: the clock must start immediately ----
-  window.speechSynthesis = {
-    speak: function (u) { if (u && u.onend) setTimeout(u.onend, 0); },
-    cancel: function () {}, getVoices: function () { return []; },
+  // ---- reading out: answers at once, so the clock does not hang on it ----
+  // With __probe.holdSpeech the utterance stays open until _finishSpeech().
+  // cancel() then reports the cancelled one through 'onerror' a moment LATER,
+  // as Chrome does — by that time the next question is already being read.
+  window.__probe.spoken = [];
+  window.__probe.holdSpeech = false;
+  var speaking = null;
+  // defineProperty, not an assignment: the attribute is read-only and a plain
+  // assignment is dropped in silence — the real engine then answers instead.
+  Object.defineProperty(window, 'speechSynthesis', { value: {
+    speak: function (u) {
+      window.__probe.spoken.push(u.text);
+      if (window.__probe.holdSpeech) { speaking = u; return; }
+      setTimeout(u.onend, 0);
+    },
+    cancel: function () {
+      var u = speaking;
+      speaking = null;
+      if (u) setTimeout(function () { u.onerror({ error: 'interrupted' }); }, 0);
+    },
+    getVoices: function () { return []; },
     addEventListener: function () {}
+  } });
+  window.__probe._finishSpeech = function () {
+    var u = speaking;
+    speaking = null;
+    if (u) u.onend();
   };
   window.SpeechSynthesisUtterance = function (text) { this.text = text; };
 })();

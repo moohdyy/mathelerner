@@ -513,12 +513,18 @@
   var browserLanguage = ML.resolveLanguage(
     (typeof navigator !== 'undefined' && navigator.language) || null);
 
-  var state = ML.loadState(window.localStorage);
+  // Merely reading window.localStorage throws when the browser blocks site data.
+  // loadState and saveState both cope with a missing storage, and the first
+  // failed write shows the warning.
+  var storage = null;
+  try { storage = window.localStorage; } catch (e) { /* blocked */ }
+
+  var state = ML.loadState(storage);
   if (!state.activeProfile) {
     var created = ML.createProfile(state, ML.t(browserLanguage, 'profile.defaultName'),
                                    Date.now(), browserLanguage);
     state = created.state;
-    ML.saveState(window.localStorage, state);
+    ML.saveState(storage, state);
   }
 
   var session = {
@@ -535,7 +541,10 @@
     sessionCounted: false, // only the first answer makes this a session
     // Has the recogniser already lost an answer on THIS question? Then the
     // deadline must not grade the card wrong afterwards — see onDeadlineExpired.
-    recognitionLost: false
+    recognitionLost: false,
+    // Still has to be read out: the menu interrupted the reading, or the
+    // question was drawn behind it.
+    unread: false
   };
 
   // Two-step confirmation for deleting a profile.
@@ -584,7 +593,7 @@
 
   var storageWarningShown = false;
   function persist() {
-    var ok = ML.saveState(window.localStorage, state);
+    var ok = ML.saveState(storage, state);
     if (!ok && !storageWarningShown) {
       storageWarningShown = true;
       // Its own element: #feedback is rewritten on every answer and would have
@@ -792,6 +801,7 @@
     });
 
     if (key === null && !session.freeplay) {
+      cancelReading();
       session.currentKey = null;
       el.trainer.hidden = true;
       el.done.hidden = false;
@@ -835,31 +845,12 @@
     render();
 
     if (profile().settings.tts && tts.unlocked) {
-      // Clock and microphone only start once the question has been read out.
-      session.startedAt = 0;
-      isReadingAloud = true;
-      stopListening();
-      speak(ML.spokenQuestion(ab.a, ab.b, lang()), function () {
-        isReadingAloud = false;
-        if (session.currentKey !== key) {
-          // The question has changed meanwhile: this callback must not touch
-          // the clock of the new question. It still has to start listening —
-          // otherwise the microphone stays silent, because the isReadingAloud
-          // lock rejected every earlier startListening() call.
-          startListening();
-          return;
-        }
-        session.startedAt = Date.now();
-        updateTimer();   // only now does the visible timer start
-        startListening();
-      });
-    } else {
-      isReadingAloud = false;
-      if (stt.active) startListening();
-      else micUpdate();
+      readQuestion();
+      return;
     }
-    // Last, so that both branches are covered: in the reading branch startedAt
-    // is 0 and the bar rests, otherwise it runs from here on.
+    cancelReading();
+    if (stt.active) startListening();
+    else micUpdate();
     updateTimer();
   }
 
@@ -1042,6 +1033,44 @@
     }
   }
 
+  // Numbers the readings. A cancelled one still reports its end, and it does so
+  // late — by then the next question is already being read out. Going by the
+  // question alone is not enough: that report would open the microphone into
+  // the app's own voice.
+  var readingId = 0;
+
+  // The only way to read the waiting question out. Clock and microphone start
+  // once it has been read. Behind the open menu it only notes that the reading
+  // is due; closeMenu catches up on it.
+  function readQuestion() {
+    cancelReading();
+    var id = readingId;
+    session.startedAt = 0;
+    session.unread = true;
+    updateTimer();
+    stopListening();
+    if (!el.menu.hidden) return;
+    isReadingAloud = true;
+    micUpdate();
+    var ab = ML.parseCardKey(session.currentKey);
+    speak(ML.spokenQuestion(ab.a, ab.b, lang()), function () {
+      if (id !== readingId) return;
+      isReadingAloud = false;
+      session.unread = false;
+      session.startedAt = Date.now();
+      updateTimer();
+      startListening();
+    });
+  }
+
+  function cancelReading() {
+    readingId++;
+    session.unread = false;
+    if (!isReadingAloud) return;
+    isReadingAloud = false;
+    window.speechSynthesis.cancel();
+  }
+
   var ttsButton = document.createElement('button');
   ttsButton.id = 'tts-toggle';
   ttsButton.type = 'button';
@@ -1078,28 +1107,12 @@
     if (session.currentKey === null) return;   // completion screen: nothing to read out
     if (p.settings.tts) {
       // This click is the user gesture iOS/Safari demands.
-      var key = session.currentKey;
-      var ab = ML.parseCardKey(key);
-      session.startedAt = 0;
-      updateTimer();   // clock stopped: the bar rests too
-      isReadingAloud = true;
-      stopListening();
-      speak(ML.spokenQuestion(ab.a, ab.b, lang()), function () {
-        isReadingAloud = false;
-        if (session.currentKey !== key) {
-          // Question changed: leave the clock alone, but start listening again
-          // (see nextQuestion).
-          startListening();
-          return;
-        }
-        session.startedAt = Date.now();
-        updateTimer();
-        startListening();
-      });
+      readQuestion();
     } else {
-      window.speechSynthesis.cancel();
+      cancelReading();
       session.startedAt = Date.now();
       updateTimer();
+      if (stt.active && !stt.started) startListening();
     }
   });
 
@@ -1906,7 +1919,9 @@
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
-      if (!stt.active) {   // switched off again while the permission was pending
+      // Switched off again while the permission was pending — or off and on, in
+      // which case an earlier request has already delivered a stream.
+      if (!stt.active || voice.stream) {
         stream.getTracks().forEach(function (track) { track.stop(); });
         return;
       }
@@ -1947,6 +1962,10 @@
     stopListening();                       // end a pass that is still running
     stt.spokeEndAt = 0;
     stt.voiceEndAt = 0;
+    // Noise from before — above all the app reading the question out — must not
+    // end inside this pass: its end would count as the child's end of speaking
+    // and the answer would be graded with 0 ms.
+    voice.state = ML.newVoiceState();
     stt.runId++;
     stt.started = false;
     mic.speaking = false;
@@ -1985,7 +2004,13 @@
     mic.processing = false;
     micUpdate();
     if (!stt.recognizer) return;
-    try { stt.recognizer.abort(); } catch (e) { /* not started */ }
+    // Let go of it BEFORE the abort: whatever it still reports then belongs to
+    // a superseded pass. Its 'end' would otherwise settle the utterance and
+    // grade an unfinished prefix — behind the open menu. Chrome sends
+    // 'aborted' first, which prevents that; not every engine has to.
+    var rec = stt.recognizer;
+    stt.recognizer = null;
+    try { rec.abort(); } catch (e) { /* not started */ }
   }
 
   function setSttActive(on) {
@@ -2045,7 +2070,7 @@
     var p = profile();
     var boxes = ML.boxDistribution(p);
     var timed = [];
-    ML.ALL_CARD_KEYS.forEach(function (k) {
+    ML.selectedCardKeys(rows()).forEach(function (k) {
       var c = p.cards[k];
       if (c && c.bestMs !== null && c.box < ML.BOX_MASTERED) timed.push({ key: k, ms: c.bestMs });
     });
@@ -2298,6 +2323,9 @@
     // A deadline expiring behind the open menu would be destroyed progress
     // without any action by the child.
     stopClock();
+    var unread = session.unread;
+    cancelReading();
+    session.unread = unread;   // closeMenu reads it again from the start
     stopListening();
     renderMenu();
     el.menu.hidden = false;
@@ -2313,18 +2341,25 @@
     // card. nextQuestion sets the clock, the reading and the microphone, so
     // nothing else happens here. A waiting acknowledgement keeps its question:
     // the child is looking at the solution of an answer already given.
-    if (session.currentKey !== null && !session.awaitingAck &&
-        !cardInRows(session.currentKey)) {
+    // Without a question — the completion screen — the selection may have grown;
+    // nextQuestion decides whether there is something to ask again.
+    if (session.currentKey === null ||
+        (!session.awaitingAck && !cardInRows(session.currentKey))) {
       el.trainer.hidden = false;
       el.done.hidden = true;
       nextQuestion();
       return;
     }
-    el.trainer.hidden = session.currentKey === null;
-    el.done.hidden = session.currentKey !== null;
+    el.trainer.hidden = false;
+    el.done.hidden = true;
+    if (session.unread && !session.awaitingAck) {
+      el.answer.focus();
+      readQuestion();   // sets the clock and the microphone by itself
+      return;
+    }
     // The waiting question is measured from the return, not from before.
     // The timer follows; the time threshold may have been changed in the menu.
-    if (session.currentKey !== null) session.startedAt = Date.now();
+    session.startedAt = Date.now();
     rearmDeadline();
     el.answer.focus();
     if (stt.active) startListening();   // the microphone was locked while the menu was open

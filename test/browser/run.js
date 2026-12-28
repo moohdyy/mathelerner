@@ -11,6 +11,23 @@ const ROOT = process.argv[2] || path.resolve(__dirname, '..', '..');
 const PORT = 8099, DEBUG_PORT = 9222;
 const MOCKS = fs.readFileSync(path.join(__dirname, 'mocks.js'), 'utf8');
 
+const SCENARIOS = [
+  { file: 'scenario.js' },
+  { file: 'flow.js' },
+  { file: 'damaged.js', before: `
+      localStorage.setItem('mathelerner.v1', JSON.stringify({
+        version: 1, activeProfile: 'p1', profiles: { p1: {
+          name: 'Test', created: 0,
+          settings: { tts: false, stt: false, thresholdMs: null, lang: 'de' },
+          stats: { sessions: 1, totalAnswers: 5 },
+          cards: { '7x8': { box: 2, due: 0, refreshLevel: 0, seen: 4, correct: 3,
+                            bestMs: 1500, lastMs: 1500 }, '2x2': null }
+        } } }));` },
+  { file: 'blocked.js', before: `
+      Object.defineProperty(window, 'localStorage', {
+        get() { throw new DOMException('denied', 'SecurityError'); } });` }
+];
+
 const server = http.createServer((req, res) => {
   const file = path.join(ROOT, req.url === '/' ? 'index.html' : req.url.split('?')[0]);
   if (!file.startsWith(ROOT)) { res.writeHead(403).end(); return; }
@@ -79,8 +96,6 @@ function connect(url) {
     await cdp.send('Network.enable');
     await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
     await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: MOCKS });
-    await cdp.send('Page.reload', { ignoreCache: true });
-
     const evaluate = async (expr) => {
       const r = await cdp.send('Runtime.evaluate', {
         expression: `(async () => { ${expr} })()`,
@@ -93,22 +108,37 @@ function connect(url) {
       return r.result.value;
     };
 
-    // Waiting for the page instead of sleeping a fixed span: on a cold Chrome
-    // the old 1200 ms were not enough, and the run then failed with
-    // "cannot read setSttActive of undefined" — a harness error that looks
-    // exactly like a broken application.
-    for (let i = 0; i < 100; i++) {
-      if (await evaluate('return typeof window.__app === "object";')) break;
-      await sleep(100);
+    // Every scenario gets a fresh page. `before` runs ahead of the page script
+    // — that is the only moment at which a stored state can be damaged.
+    const checks = [];
+    for (const { file, before } of SCENARIOS) {
+      const script = await cdp.send('Page.addScriptToEvaluateOnNewDocument',
+                                    { source: before || '' });
+      await evaluate('try { localStorage.clear(); } catch (e) {} window.__app = undefined;');
+      await cdp.send('Page.reload', { ignoreCache: true });
+      // Waiting for the page instead of sleeping a fixed span: on a cold Chrome
+      // the old 1200 ms were not enough, and the run then failed with
+      // "cannot read setSttActive of undefined" — a harness error that looks
+      // exactly like a broken application.
+      let ready = false;
+      for (let i = 0; i < 100 && !ready; i++) {
+        try { ready = await evaluate('return typeof window.__app === "object";'); }
+        catch (e) { /* the reload tears the context down */ }
+        if (!ready) await sleep(100);
+      }
+      let out;
+      if (!ready) out = { checks: [{ name: 'the page starts', ok: false }] };
+      else out = await evaluate(fs.readFileSync(path.join(__dirname, file), 'utf8'));
+      console.log(file + '\n' + JSON.stringify(out, null, 2));
+      checks.push(...out.checks);
+      await cdp.send('Page.removeScriptToEvaluateOnNewDocument',
+                     { identifier: script.identifier });
     }
-
-    const scenario = fs.readFileSync(path.join(__dirname, 'scenario.js'), 'utf8');
-    const out = await evaluate(scenario);
-    console.log(JSON.stringify(out, null, 2));
-    const bad = out.checks.filter(c => !c.ok);
+    const bad = checks.filter(c => !c.ok);
+    bad.forEach(c => console.log('FEHLER: ' + c.name + ' — ' + (c.detail || '')));
     console.log(bad.length === 0
-      ? `\nALLE ${out.checks.length} PRUEFUNGEN BESTANDEN`
-      : `\n${bad.length} VON ${out.checks.length} FEHLGESCHLAGEN`);
+      ? `\nALLE ${checks.length} PRUEFUNGEN BESTANDEN`
+      : `\n${bad.length} VON ${checks.length} FEHLGESCHLAGEN`);
     process.exitCode = bad.length === 0 ? 0 : 1;
   } finally {
     if (cdp) cdp.close();

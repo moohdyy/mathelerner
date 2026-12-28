@@ -1,7 +1,7 @@
 /* Times-tables trainer — pure logic.
    Never touches window, document, localStorage, Date.now or Math.random.
    Time, randomness and storage are passed in.
-   All user-visible strings stay German; the code around them is English. */
+   All user-visible strings live in the language packs; the code is English. */
 (function (root, factory) {
   var ML = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = ML;
@@ -13,7 +13,7 @@
      place it is written down; the menu reads it from here. Every commit that
      touches index.html or logic.js raises it exactly once — patch for fixes,
      minor for new behaviour. See CLAUDE.md. */
-  var VERSION = '1.0.8';
+  var VERSION = '1.0.9';
 
   /* ===================================================================
      Section 0 — languages
@@ -1001,6 +1001,21 @@
     };
   }
 
+  // A usable card holds a box the scheduler can work with. Anything else would
+  // stop pickNext in its tracks or turn its weights into NaN.
+  function usableCard(card) {
+    return !!card && typeof card === 'object' && [0, 1, 2, 3].indexOf(card.box) !== -1;
+  }
+
+  // Fills gaps card by card, so that one broken entry costs that entry and
+  // nothing else.
+  function healCards(cards) {
+    for (var i = 0; i < ALL_CARD_KEYS.length; i++) {
+      if (!usableCard(cards[ALL_CARD_KEYS[i]])) cards[ALL_CARD_KEYS[i]] = newCard();
+    }
+    return cards;
+  }
+
   function loadState(storage) {
     var raw;
     try { raw = storage.getItem(STORAGE_KEY); } catch (e) { return defaultState(); }
@@ -1031,6 +1046,11 @@
         // Same reasoning for the row selection: a missing or damaged value
         // heals to "ask everything" instead of costing a version bump.
         pr.settings.rows = normalizeRows(pr.settings.rows);
+        // Without a usable threshold no answer would ever count as fast.
+        if (validThresholdMs(pr.settings.thresholdMs) === 0) {
+          pr.settings.thresholdMs = DEFAULT_THRESHOLD_MS;
+        }
+        healCards(pr.cards);
         healthy[ids[i]] = pr;
       }
     }

@@ -9,7 +9,7 @@ Arbeiten am Code wichtig ist und sich nicht aus einer einzelnen Datei ergibt.
 ## Kommandos
 
 ```
-node --test test/*.test.js           # gesamte Suite (aktuell 210 Tests)
+node --test test/*.test.js           # gesamte Suite (aktuell 212 Tests)
 node --test test/parser.test.js      # eine einzelne Datei
 node test/browser/run.js             # die Browser-Prüfungen für index.html
 python3 -m http.server 8000          # zum Ausprobieren, dann http://localhost:8000/
@@ -49,7 +49,7 @@ hineingereicht — `opts.now`, `opts.rng`, das Storage-Objekt mit
 `getItem`/`setItem`. Die Sprache gehört in dieselbe Reihe: sie wird als
 Parameter hineingereicht, `logic.js` liest sie nie selbst aus einem Profil.
 Genau das macht Scheduler, Speicherschicht und Textbildung ohne Browser
-testbar, und genau daran hängen die 210 Tests.
+testbar, und genau daran hängen die 212 Tests.
 
 Die einzige erlaubte Ausnahme ist `typeof self !== 'undefined' ? self : this`
 in der UMD-Hülle. `logic.js` muss außerdem CommonJS-kompatibel bleiben — kein
@@ -115,9 +115,20 @@ sind mehrfach falsch umgesetzt worden:
   ebenfalls nichts. `clockRunning()` bündelt diese Frage, `updateTimer()`
   ist der einzige Weg, den Timer zu stellen — deshalb darf sie aus jedem
   Zustandswechsel heraus gerufen werden, und deshalb können Anzeige und
-  Wertung nicht auseinanderlaufen. Die vier Stellen, die die Uhr neu starten,
-  ziehen alle mit: das Ende des Vorlesens in `nextQuestion` und im
-  🔊-Handler, `closeMenu` und `retryUnderstood`.
+  Wertung nicht auseinanderlaufen. Die Stellen, die die Uhr neu starten,
+  ziehen alle mit: `nextQuestion`, das Ende des Vorlesens in `readQuestion`,
+  das Abschalten des Vorlesens, `closeMenu` und `retryUnderstood`.
+- **Vorgelesen wird nur über `readQuestion`, abgebrochen nur über
+  `cancelReading`.** Ein abgebrochenes Vorlesen meldet sein Ende verspätet —
+  dann läuft schon das nächste. Ohne die laufende Nummer `readingId` öffnete
+  diese Meldung das Mikrofon mitten in die eigene Sprachausgabe, und der
+  Erkenner hörte die App statt das Kind. Hinter dem offenen Menü wird nicht
+  vorgelesen; `session.unread` merkt es vor, `closeMenu` holt es nach.
+- **`stopListening` lässt den Erkenner los, bevor sie ihn abbricht.** Sonst
+  wertet dessen `end` ein unfertiges Segment, auch hinter dem offenen Menü.
+  Chrome verhindert das zufällig, weil es vorher `aborted` meldet.
+- **`startListening` setzt den Pegel-Zustand zurück.** Das Ende der eigenen
+  Sprachausgabe zählte sonst als Sprechende des Kindes: 0 ms, immer „schnell“.
 - **Der Erkenner läuft im Dauermodus (`continuous = true`).** Im
   Einzeläußerungsmodus verliert Chrome kurze Äußerungen — „sechs“ kam in acht
   von neun Versuchen gar nicht an: kein `result`, kein `nomatch`, kein
@@ -340,6 +351,12 @@ sind mehrfach falsch umgesetzt worden:
 
 ## Fallen, die schon einmal Zeit gekostet haben
 
+- **Eine Attrappe für eine schreibgeschützte Browser-Eigenschaft braucht
+  `Object.defineProperty`.** `window.speechSynthesis = …` verpufft lautlos; der
+  Harness lief deshalb lange gegen die echte Sprachausgabe.
+- **Schon der Zugriff auf `window.localStorage` kann werfen**, wenn der Browser
+  Websitedaten sperrt. Deshalb die Variable `storage` am Anfang des Scripts.
+
 - **`#menu` deckt nur zu, solange nichts anderes positioniert ist.** Das Menü
   ist ein Vollbild-Overlay und hatte lange kein `z-index` — es lag über dem
   Trainer allein deshalb, weil `position: fixed` gegen lauter statische
@@ -423,8 +440,10 @@ Dafür liegt der Harness im Repo: **`node test/browser/run.js`**. Er startet
 headless Chrome mit `--remote-debugging-port` und steuert es aus Node über den
 eingebauten `WebSocket` (ab Node 21 global, also ohne Abhängigkeit) — die
 Vorgabe „keine Abhängigkeiten“ gilt auch für ihn. `mocks.js` stellt Erkenner,
-Pegel-Detektor und Vorlesen nach, `scenario.js` fährt die Prüfungen gegen
-`window.__app`. Berichte über UI-Verhalten sind ohne solche Messung nicht
+Pegel-Detektor und Vorlesen nach. Die Prüfungen gegen `window.__app` liegen in
+`scenario.js` (Spracheingabe), `flow.js` (Ablauf, Menü, Vorlesen), `damaged.js`
+und `blocked.js` (kaputter und gesperrter Speicher); jede Datei bekommt eine
+frische Seite. Berichte über UI-Verhalten sind ohne solche Messung nicht
 belastbar — mehrfach sahen Fixes im Code korrekt aus und wirkten trotzdem
 nicht.
 
