@@ -374,11 +374,14 @@
   /* The heading numbers say which rows are in play, so the grid can be read
      without counting cells. */
   .card-grid th.on { color: var(--fg); }
-  #card-detail {
+  /* One line per grid, always in place: a line that appeared or moved would
+     push the next grid away under the finger. Four lines high, because that
+     is what the longest sentence takes at 320 px (measured). */
+  .card-detail {
     font-size: .9rem; color: var(--muted); line-height: 1.5;
-    min-height: 3em; max-width: 46ch;
+    min-height: 6em; max-width: 46ch;
   }
-  #card-detail.active { color: var(--fg); }
+  .card-detail.active { color: var(--fg); }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -441,7 +444,6 @@
   <ul id="box-legend"></ul>
   <p id="box-rules"></p>
   <div id="card-grids"></div>
-  <p id="card-detail" aria-live="polite"></p>
   </div>
 
   <button id="menu-close" data-i18n="menu.close"></button>
@@ -533,8 +535,7 @@
     stats: document.getElementById('stats'),
     boxLegend: document.getElementById('box-legend'),
     boxRules: document.getElementById('box-rules'),
-    cardGrids: document.getElementById('card-grids'),
-    cardDetail: document.getElementById('card-detail')
+    cardGrids: document.getElementById('card-grids')
   };
 
   // The browser's language decides only for a profile that is created new —
@@ -558,8 +559,13 @@
   }
 
   // The questions asked last, apart per kind of exercise: the same card key is a
-  // different question in each.
-  function noRecent() { return { mul: [], div: [] }; }
+  // different question in each. Every kind has a list, also one that is not
+  // offered yet: submitAnswer relies on it.
+  function noRecent() {
+    var recent = {};
+    ML.MODES.forEach(function (mode) { recent[mode] = []; });
+    return recent;
+  }
 
   var session = {
     task: null,            // the question on screen (ML.task), null = none
@@ -651,10 +657,7 @@
   // The chosen kinds of exercise, healed the same way.
   function modes() { return ML.normalizeModes(profile().settings.modes); }
   // Those of them that have cards — the ones the menu can show progress for.
-  function cardModes() {
-    var chosen = modes();
-    return ML.CARD_MODES.filter(function (mode) { return chosen.indexOf(mode) !== -1; });
-  }
+  function cardModes() { return ML.chosenCardModes(profile().settings); }
 
   // How long the flash lasts. Has to match the two CSS animations — they are
   // set to .72s.
@@ -2276,31 +2279,35 @@
       hint.textContent = t('grid.divHint');
       section.appendChild(hint);
     }
+    var detail = document.createElement('p');
+    detail.className = 'card-detail';
+    detail.setAttribute('aria-live', 'polite');
+    detail.textContent = t('grid.hint');
+    section.appendChild(detail);
     return section;
   }
 
   function renderGrid() {
-    // Out of the grid it was last shown under, before that one is thrown away.
-    el.cardGrids.parentNode.insertBefore(el.cardDetail, el.cardGrids.nextSibling);
     el.cardGrids.innerHTML = '';
     cardModes().forEach(function (mode) { el.cardGrids.appendChild(buildGrid(mode)); });
-    // A freshly built grid no longer has a selection.
-    el.cardDetail.textContent = t('grid.hint');
-    el.cardDetail.classList.remove('active');
   }
 
   el.cardGrids.addEventListener('click', function (ev) {
     var button = ev.target.closest('.card');
     if (!button) return;
-    // One selected cell across all grids, because there is one sentence.
+    // One selected cell across all grids; the line of the grid left behind
+    // goes back to the hint.
     var previous = el.cardGrids.querySelector('.card.selected');
-    if (previous) previous.classList.remove('selected');
+    if (previous) {
+      previous.classList.remove('selected');
+      var left = previous.closest('.card-grid').querySelector('.card-detail');
+      left.textContent = t('grid.hint');
+      left.classList.remove('active');
+    }
     button.classList.add('selected');
-    // Right below the tapped grid: with two of them the end of the menu lies
-    // off the screen of a phone, and the tap would seem to do nothing.
-    button.closest('.card-grid').appendChild(el.cardDetail);
-    el.cardDetail.textContent = button.getAttribute('data-description');
-    el.cardDetail.classList.add('active');
+    var detail = button.closest('.card-grid').querySelector('.card-detail');
+    detail.textContent = button.getAttribute('data-description');
+    detail.classList.add('active');
   });
 
   // The picker for the kinds of exercise, built like the row picker below. It

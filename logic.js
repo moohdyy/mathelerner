@@ -13,7 +13,7 @@
      place it is written down; the menu reads it from here. Every commit that
      touches index.html or logic.js raises it exactly once — patch for fixes,
      minor for new behaviour. See CLAUDE.md. */
-  var VERSION = '1.1.0';
+  var VERSION = '1.1.1';
 
   /* ===================================================================
      Section 0 — languages
@@ -161,7 +161,8 @@
         'modes.lastOne': 'Mindestens eine Übungsart muss ausgewählt bleiben.',
 
         'rows.hint': 'Abgefragt wird eine Aufgabe nur, wenn beide Zahlen ausgewählt sind. ' +
-          'Wer die 1 und die 10 abwählt, sieht keine Aufgabe mehr mit einer 1 oder 10.',
+          'Beim Teilen zählen der Teiler und das Ergebnis: 42 : 7 kommt nur dran, ' +
+          'wenn 6 und 7 ausgewählt sind.',
         'rows.all': 'alle',
         'rows.hard': 'nur schwere',
         'rows.rowLabel': 'Reihe {n}',
@@ -290,7 +291,8 @@
         'modes.lastOne': 'At least one kind of practice has to stay selected.',
 
         'rows.hint': 'A question is only asked when both of its numbers are selected. ' +
-          'Switch off the 1 and the 10 and no question holds a 1 or a 10 any more.',
+          'For division the divisor and the result count: 42 ÷ 7 only comes up when ' +
+          '6 and 7 are selected.',
         'rows.all': 'all',
         'rows.hard': 'hard ones only',
         'rows.rowLabel': 'row {n}',
@@ -1388,6 +1390,7 @@
     CARD_MODES: CARD_MODES,
     normalizeModes: normalizeModes,
     toggleMode: toggleMode,
+    chosenCardModes: chosenCardModes,
     cardsFor: cardsFor,
     task: task,
     questionSelected: questionSelected,

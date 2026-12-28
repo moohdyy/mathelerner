@@ -80,13 +80,13 @@ zählen nur die gewählten. Ein Wechsel wertet nie eine Karte.
 ## Zahlenreihen
 
 Unter „Zahlenreihen“ stehen zehn Schalter, einer je Zahl. **Abgefragt wird
-eine Aufgabe nur, wenn beide ihrer Zahlen ausgewählt sind.** Wer die 1 und
-die 10 abschaltet, sieht keine Aufgabe mehr, in der eine 1 oder eine 10
-vorkommt — aus 100 Aufgaben werden 64. Die Auswahl gilt für beide Übungsarten;
-bei Geteilt zählen Ergebnis und Teiler: `42 : 7` braucht die 6 und die 7.
-„nur schwere“ lässt 3, 4, 6, 7, 8 und
-9 stehen (36 Aufgaben), „alle“ stellt alles wieder her. Mindestens eine Zahl
-bleibt immer ausgewählt.
+eine Aufgabe nur, wenn beide ihrer Zahlen ausgewählt sind.** Bei Mal sind
+das die beiden Faktoren: Wer die 1 und die 10 abschaltet, sieht keine
+Mal-Aufgabe mehr, in der eine 1 oder eine 10 vorkommt — aus 100 Aufgaben werden
+64. Bei Geteilt zählen der Teiler und das Ergebnis: `42 : 7` kommt nur dran, wenn
+6 und 7 ausgewählt sind; `10 : 5` bleibt auch ohne die 10, denn dort zählen 5 und
+2. „nur schwere“ lässt 3, 4, 6, 7, 8 und 9 stehen (je Übungsart 36 Aufgaben),
+„alle“ stellt alles wieder her. Mindestens eine Zahl bleibt immer ausgewählt.
 
 Eine abgeschaltete Reihe ruht nur: ihre Karten behalten Box, beste Zeit und
 Trefferquote und stehen weiter im Raster, dort als leere gestrichelte Zellen.
