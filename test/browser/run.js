@@ -8,7 +8,9 @@ const path = require('node:path');
 // Without an argument the checks run against the worktree this file sits in —
 // that is the normal case now that the harness lives in the repository.
 const ROOT = process.argv[2] || path.resolve(__dirname, '..', '..');
-const PORT = 8099, DEBUG_PORT = 9222;
+// Other ports let two runs (two worktrees) work side by side.
+const PORT = +process.env.HARNESS_PORT || 8099;
+const DEBUG_PORT = +process.env.HARNESS_DEBUG_PORT || 9222;
 const MOCKS = fs.readFileSync(path.join(__dirname, 'mocks.js'), 'utf8');
 
 const SCENARIOS = [
@@ -16,6 +18,7 @@ const SCENARIOS = [
   { file: 'flow.js' },
   { file: 'modes.js' },
   { file: 'addition.js' },
+  { file: 'pad.js' },
   { file: 'damaged.js', before: `
       localStorage.setItem('mathelerner.v1', JSON.stringify({
         version: 1, activeProfile: 'p1', profiles: { p1: {
@@ -68,6 +71,14 @@ function connect(url) {
     if (msg.method === 'Runtime.consoleAPICalled') {
       consoleLines.push(msg.params.args.map(a => a.value ?? a.description ?? '').join(' '));
     }
+    // A scenario that needs real input or another device asks for it through
+    // `__cdp` and gets the outcome through `__cdpDone` (see pad.js).
+    if (msg.method === 'Runtime.bindingCalled') {
+      const call = JSON.parse(msg.params.payload);
+      send(call.method, call.params).then(() => null, (e) => e.message).then((error) =>
+        send('Runtime.evaluate', {
+          expression: `window.__cdpDone(${call.id}, ${JSON.stringify(error)})` }));
+    }
   });
   const ready = new Promise(r => ws.addEventListener('open', r));
   const send = (method, params = {}) => new Promise((resolve, reject) => {
@@ -94,6 +105,7 @@ function connect(url) {
     cdp = connect(target.webSocketDebuggerUrl);
     await cdp.ready;
     await cdp.send('Runtime.enable');
+    await cdp.send('Runtime.addBinding', { name: '__cdp' });
     await cdp.send('Page.enable');
     await cdp.send('Network.enable');
     await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });

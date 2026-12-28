@@ -13,7 +13,7 @@
      place it is written down; the menu reads it from here. Every commit that
      touches index.html or logic.js raises it exactly once — patch for fixes,
      minor for new behaviour. See CLAUDE.md. */
-  var VERSION = '1.2.3';
+  var VERSION = '1.4.0';
 
   /* ===================================================================
      Section 0 — languages
@@ -179,6 +179,7 @@
         'practice.today': 'Plus heute: {n}, davon {correct} richtig',
 
         'trainer.answerLabel': 'Antwort',
+        'trainer.backspace': 'Letzte Ziffer löschen',
         'trainer.ok': 'OK',
         'trainer.next': 'Weiter',
         'trainer.progress': 'noch {n} von {total} offen',
@@ -317,6 +318,7 @@
         'practice.today': 'Plus today: {n}, {correct} correct',
 
         'trainer.answerLabel': 'Answer',
+        'trainer.backspace': 'Delete last digit',
         'trainer.ok': 'OK',
         'trainer.next': 'Continue',
         'trainer.progress': '{n} of {total} still open',
@@ -1510,6 +1512,29 @@
     return list;
   }
 
+  /* ===================================================================
+     Section 7 — the number pad
+     =================================================================== */
+
+  // The largest result is 100.
+  var MAX_TYPED_DIGITS = 3;
+
+  // The text after a key of the pad: '0' to '9' or 'back'. Anything else leaves
+  // it as it is.
+  function padPress(text, key) {
+    var current = String(text == null ? '' : text);
+    if (key === 'back') return current.slice(0, -1);
+    if (typeof key !== 'string' || !/^[0-9]$/.test(key)) return current;
+    if (current === '0') return key;
+    return current.length < MAX_TYPED_DIGITS ? current + key : current;
+  }
+
+  // Is this the complete right answer? Only then may the pad move on without OK.
+  function typedMatches(text, expected) {
+    return typeof text === 'string' && /^[0-9]+$/.test(text)
+      && parseInt(text, 10) === expected;
+  }
+
   return {
     VERSION: VERSION,
     DEFAULT_LANGUAGE: DEFAULT_LANGUAGE,
@@ -1567,6 +1592,8 @@
     deadlineMs: deadlineMs,
     timePhase: timePhase,
     timeDisplay: timeDisplay,
+    padPress: padPress,
+    typedMatches: typedMatches,
     BOX_WEIGHTS: BOX_WEIGHTS,
     RECENT_MEMORY: RECENT_MEMORY,
     REFRESH_EVERY: REFRESH_EVERY,

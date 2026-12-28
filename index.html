@@ -136,6 +136,10 @@
     border: 1px solid var(--line); border-radius: .6rem;
   }
   #confirm:active { color: var(--fg); border-color: var(--fg); }
+  /* Without touch the pad does not exist for the layout: only #confirm is left,
+     and it takes part in the column as if it stood there alone. */
+  #pad { display: contents; }
+  body:not(.touch) #pad button:not(#confirm) { display: none; }
   #feedback { min-height: 1.6em; font-size: 1.1rem; color: var(--muted); text-align: center; }
 
   /* Microphone status display. A single object — a five-part level meter —
@@ -394,6 +398,56 @@
     min-height: 6em; max-width: 46ch;
   }
   .card-detail.active { color: var(--fg); }
+
+  /* Touch devices: the pad replaces the on-screen keyboard. `touch` is set on
+     the body by applyTouch(). Everything has to fit without scrolling from
+     320×568 on, microphone and a two-line message included; if it ever does not,
+     the page grows downwards instead of cutting off its top. The padding at the
+     top keeps the question clear of the toolbar. */
+  body.touch {
+    height: auto; min-height: 100%; gap: 1.2vh; padding: 3.6rem 1rem .5rem;
+  }
+  .touch #trainer { gap: 1.2vh; width: 100%; }
+  .touch #question { font-size: clamp(2.5rem, min(18vw, 9vh), 9rem); line-height: 1.1; }
+  .touch #answer { font-size: clamp(2rem, 6vh, 4rem); pointer-events: none; }
+  .touch #mic-status { height: 3rem; }
+  /* Two lines are reserved, otherwise the keys would jump away under the finger
+     as soon as the solution appears. */
+  .touch #feedback { font-size: 1rem; line-height: 1.3; min-height: 2.6em; max-width: 36ch; }
+  .touch #pad {
+    order: 1;   /* the message belongs to the answer, not underneath the hand */
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+    width: min(22rem, 100%);
+  }
+  .touch #pad button, .touch #pad #confirm {
+    display: block; width: auto; height: clamp(44px, 8vh, 4.5rem); padding: 0;
+    font-family: inherit; font-size: 1.6rem; font-weight: 300; line-height: 1;
+    font-variant-numeric: tabular-nums; cursor: pointer;
+    background: transparent; color: var(--fg);
+    border: 1px solid var(--line); border-radius: .6rem;
+    /* Two quick digits are two digits, not a zoom. */
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none; user-select: none;
+  }
+  .touch #pad #confirm { font-size: min(1.1rem, 5vw); font-weight: 400; }   /* “Continue” at 320 px */
+  .touch #pad button:active { background: var(--line); border-color: var(--fg); }
+  /* Sideways there is no height for a column: the pad stands beside the
+     question. The outer rows share what is left, so the left side is centred. */
+  @media (orientation: landscape) {
+    .touch #trainer {
+      display: grid; max-width: 60rem; column-gap: 5vw; justify-items: center;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: 1fr auto auto auto 1fr;
+    }
+    .touch #trainer > * { grid-column: 1; }
+    .touch #question { grid-row: 1; align-self: end; font-size: clamp(2.5rem, min(9vw, 16vh), 7rem); }
+    .touch #timerbar { grid-row: 2; width: min(22rem, 100%); }
+    .touch #mic-status { grid-row: 3; }
+    .touch #answer { grid-row: 4; font-size: clamp(2rem, 11vh, 4rem); }
+    .touch #feedback { grid-row: 5; }
+    .touch #trainer > #pad { grid-column: 2; grid-row: 1 / -1; align-self: center; }
+    .touch #pad button, .touch #pad #confirm { height: clamp(44px, 14vh, 4.5rem); }
+  }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -495,7 +549,20 @@
   </div>
   <input id="answer" type="text" inputmode="numeric" autocomplete="off"
          autocorrect="off" spellcheck="false" data-i18n-aria-label="trainer.answerLabel">
-  <button id="confirm" type="button"></button>
+  <div id="pad">
+    <button type="button" data-digit="1">1</button>
+    <button type="button" data-digit="2">2</button>
+    <button type="button" data-digit="3">3</button>
+    <button type="button" data-digit="4">4</button>
+    <button type="button" data-digit="5">5</button>
+    <button type="button" data-digit="6">6</button>
+    <button type="button" data-digit="7">7</button>
+    <button type="button" data-digit="8">8</button>
+    <button type="button" data-digit="9">9</button>
+    <button id="pad-back" type="button" data-i18n-aria-label="trainer.backspace">⌫</button>
+    <button type="button" data-digit="0">0</button>
+    <button id="confirm" type="button"></button>
+  </div>
   <div id="feedback" aria-live="polite"></div>
 </main>
 
@@ -523,6 +590,8 @@
     question: document.getElementById('question'),
     answer: document.getElementById('answer'),
     confirm: document.getElementById('confirm'),
+    pad: document.getElementById('pad'),
+    padBack: document.getElementById('pad-back'),
     feedback: document.getElementById('feedback'),
     timerbar: document.getElementById('timerbar'),
     timerFill: document.getElementById('timer-fill'),
@@ -891,6 +960,15 @@
     });
   }
 
+  // Decides between keyboard and number pad, whatever the size of the screen.
+  var touch = window.matchMedia('(hover: none) and (pointer: coarse)');
+
+  // The only way to focus the field. Never on touch, where that would pull up
+  // the on-screen keyboard, and never behind the open menu.
+  function focusAnswer() {
+    if (el.menu.hidden && !touch.matches) el.answer.focus();
+  }
+
   function nextQuestion() {
     var p = profile();
     // In free practice this draws from the selected cards with equal weight. A
@@ -939,9 +1017,7 @@
     el.answer.value = '';
     el.feedback.textContent = '';
     el.confirm.textContent = t('trainer.ok');
-    // Do not focus the invisible field behind the open menu — on a phone that
-    // pulled the numeric keyboard up over the menu.
-    if (el.menu.hidden) el.answer.focus();
+    focusAnswer();
     render();
 
     if (profile().settings.tts && tts.unlocked) {
@@ -1054,16 +1130,62 @@
   }
 
   el.answer.addEventListener('keydown', function (e) {
-    if (e.key !== 'Enter') return;
+    if (e.key !== 'Enter' || touch.matches) return;   // touch: see the document below
     e.preventDefault();
     confirmAnswer();
   });
 
   el.confirm.addEventListener('click', function () {
     confirmAnswer();
-    // On a tablet this keeps the keyboard at the field instead of the button.
-    if (el.menu.hidden) el.answer.focus();
+    focusAnswer();   // the keyboard stays at the field instead of the button
   });
+
+  /* ---------- Number pad ---------- */
+
+  // One key of the pad or of a keyboard attached to a touch device. The complete
+  // right answer moves on by itself, a wrong one waits for OK or the deadline.
+  function padKey(key) {
+    if (!el.menu.hidden || session.currentKey === null || session.awaitingAck) return;
+    el.answer.value = ML.padPress(el.answer.value, key);
+    if (ML.typedMatches(el.answer.value, session.expected)) confirmAnswer();
+  }
+
+  el.pad.addEventListener('click', function (e) {
+    var button = e.target.closest('button');
+    if (!button || button === el.confirm) return;   // #confirm has its own handler
+    padKey(button === el.padBack ? 'back' : button.getAttribute('data-digit'));
+  });
+  // A tapped key must not take the focus: the next Enter of an attached keyboard
+  // would press it again instead of confirming.
+  el.pad.addEventListener('mousedown', function (e) {
+    if (touch.matches) e.preventDefault();
+  });
+
+  // On touch the field has no focus, so the keys arrive at the document.
+  document.addEventListener('keydown', function (e) {
+    if (!touch.matches || !el.menu.hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Enter') {
+      if (e.target.closest && e.target.closest('button')) return;   // presses that button
+      e.preventDefault();
+      confirmAnswer();
+    } else if (e.key === 'Backspace' || /^[0-9]$/.test(e.key)) {
+      e.preventDefault();
+      padKey(e.key === 'Backspace' ? 'back' : e.key);
+    }
+  });
+
+  // Runs at the start and when the device changes, for example when a mouse is
+  // attached to a tablet. Only the way of typing changes: no card, no clock.
+  function applyTouch() {
+    document.body.classList.toggle('touch', touch.matches);
+    el.answer.readOnly = touch.matches;
+    el.answer.tabIndex = touch.matches ? -1 : 0;
+    if (touch.matches) el.answer.blur();
+    else focusAnswer();
+  }
+  if (touch.addEventListener) touch.addEventListener('change', applyTouch);
+  else touch.addListener(applyTouch);   // Safari before 14
+  applyTouch();
 
   el.freeplay.addEventListener('click', function () {
     session.freeplay = true;
@@ -2601,7 +2723,7 @@
     el.trainer.hidden = false;
     el.done.hidden = true;
     if (session.unread && !session.awaitingAck) {
-      el.answer.focus();
+      focusAnswer();
       readQuestion();   // sets the clock and the microphone by itself
       return;
     }
@@ -2609,7 +2731,7 @@
     // The timer follows; the time threshold may have been changed in the menu.
     session.startedAt = Date.now();
     rearmDeadline();
-    el.answer.focus();
+    focusAnswer();
     if (stt.active) startListening();   // the microphone was locked while the menu was open
     else micUpdate();
   }

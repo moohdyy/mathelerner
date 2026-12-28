@@ -47,6 +47,12 @@ Branch auswählen, Ordner `/ (root)`.
 | 🎤 | Antwort sprechen statt tippen |
 | ☰ | Profile, Übungsarten, Sprache, Zeitschwelle, Zahlenreihen, Fortschritt |
 | Enter oder der Knopf | Antwort abschicken, nach einem Fehler weiter |
+| Nummernblock | nur auf Handy und Tablet, siehe unten |
+
+Auf Handy und Tablet erscheint statt der Bildschirmtastatur ein Nummernblock.
+Die richtige Antwort geht sofort weiter, ohne „OK“: bei `7 × 8` genügen 5 und 6.
+Eine falsche Zahl zählt erst mit „OK“ oder wenn die Zeit um ist; bis dahin löscht
+⌫ die letzte Ziffer. Eine angeschlossene Tastatur funktioniert genauso.
 
 Unter der Aufgabe läuft ein Balken ab. Solange er grau ist, zählt eine
 richtige Antwort als Treffer und die Aufgabe wandert eine Box weiter. Ab der

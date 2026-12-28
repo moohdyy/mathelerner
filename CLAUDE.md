@@ -9,7 +9,7 @@ Arbeiten am Code wichtig ist und sich nicht aus einer einzelnen Datei ergibt.
 ## Kommandos
 
 ```
-node --test test/*.test.js           # gesamte Suite (aktuell 248 Tests)
+node --test test/*.test.js           # gesamte Suite (aktuell 255 Tests)
 node --test test/parser.test.js      # eine einzelne Datei
 node test/browser/run.js             # die Browser-Prüfungen für index.html
 python3 -m http.server 8000          # zum Ausprobieren, dann http://localhost:8000/
@@ -49,7 +49,7 @@ hineingereicht — `opts.now`, `opts.rng`, das Storage-Objekt mit
 `getItem`/`setItem`. Die Sprache gehört in dieselbe Reihe: sie wird als
 Parameter hineingereicht, `logic.js` liest sie nie selbst aus einem Profil.
 Genau das macht Scheduler, Speicherschicht und Textbildung ohne Browser
-testbar, und genau daran hängen die 248 Tests.
+testbar, und genau daran hängen die 255 Tests.
 
 Die einzige erlaubte Ausnahme ist `typeof self !== 'undefined' ? self : this`
 in der UMD-Hülle. `logic.js` muss außerdem CommonJS-kompatibel bleiben — kein
@@ -352,6 +352,15 @@ sind mehrfach falsch umgesetzt worden:
   Durchgang zählen dort nicht in `stt.consecutiveErrors`; gezählt schalteten
   fünf davon ein gesundes Mikrofon ab. Ein ausbleibender Start, `network` und
   `audio-capture` zählen überall. Einschalten setzt den Zähler zurück.
+- **Auf Touch-Geräten wertet die richtige Eingabe sofort, sonst nie.**
+  `(hover: none) and (pointer: coarse)` entscheidet, nicht die Bildschirmgröße.
+  `padKey` geht über `confirmAnswer` und damit über `submitAnswer`; eine falsche
+  Zahl wartet auf OK oder die Gesamtfrist. Mit Maus und Tastatur wertet weiter
+  erst Enter.
+- **`#answer` wird nur über `focusAnswer()` fokussiert.** Ein direktes `focus()`
+  holte auf dem Handy die Bildschirmtastatur zurück. Ohne Fokus kommen die Tasten
+  einer angeschlossenen Tastatur am Dokument an; Enter auf einem fokussierten
+  Knopf bleibt dort diesem Knopf überlassen, sonst löste es doppelt aus.
 - **Eine Auswahländerung wertet keine Karte und stellt die Uhr nicht.** Das gilt
   für Zahlenreihen (`setRows`), Übungsarten (`setModes`) und die Zahlenräume von
   Plus (`setAddRanges`).
@@ -455,6 +464,10 @@ sind mehrfach falsch umgesetzt worden:
   nicht zu erkennen. Sichtbar wurde es erst, als der graue Körper wegfiel
   (`background: transparent`): ein leerer Umriss neben einem gefüllten Gefäß.
   Die Kopfzahlen der aktiven Reihen tragen zusätzlich `.on`.
+- **`#pad` ist ohne Touch `display: contents`.** Dann nimmt nur `#confirm` am
+  Layout teil und sieht aus wie ein einzelner Knopf. Ein `:not(#confirm)` zählt in
+  der Spezifität als ID und schlägt jede `.touch`-Regel — deshalb steht
+  `body:not(.touch)` davor.
 - **Regeln für Elemente im Menü brauchen `#menu` im Selektor.** `#menu button`
   hat die Spezifität (1,0,1) und schlägt jede reine Klasse — eine
   `.card { border-style: dashed }` wäre wirkungslos verpufft.
@@ -485,7 +498,8 @@ eingebauten `WebSocket` (ab Node 21 global, also ohne Abhängigkeit) — die
 Vorgabe „keine Abhängigkeiten“ gilt auch für ihn. `mocks.js` stellt Erkenner,
 Pegel-Detektor und Vorlesen nach. Die Prüfungen gegen `window.__app` liegen in
 `scenario.js` (Spracheingabe), `flow.js` (Ablauf, Menü, Vorlesen), `modes.js`
-(Übungsarten wählen und mischen), `addition.js` (Plus), `damaged.js` und `blocked.js` (kaputter und
+(Übungsarten wählen und mischen), `addition.js` (Plus), `pad.js` (Nummernblock,
+mit emuliertem Touch-Gerät), `damaged.js` und `blocked.js` (kaputter und
 gesperrter Speicher); jede Datei bekommt eine frische Seite. Berichte über UI-Verhalten sind ohne solche Messung nicht
 belastbar — mehrfach sahen Fixes im Code korrekt aus und wirkten trotzdem
 nicht.
@@ -565,6 +579,8 @@ aufweicht, macht aus dem Schweigen einen sichtbaren Schlüsselnamen im Menü.
   der Sprachschicht: Paketaufbau, Übersetzer, Parser, Umschaltreihenfolge
 - `docs/superpowers/specs/…-division-addition-design.md` — die verbindliche Spec
   der Übungsarten
+- `docs/superpowers/specs/…-nummernblock-design.md` — die verbindliche Spec des
+  Nummernblocks
 - `docs/superpowers/plans/…-einmaleins-trainer.md` — der Umsetzungsplan.
   **Achtung:** Er enthält an mehreren Stellen Code, der sich als fehlerhaft
   erwiesen hat und im Repo korrigiert wurde. Bei Abweichung gilt der Code.
