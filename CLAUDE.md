@@ -9,7 +9,7 @@ Arbeiten am Code wichtig ist und sich nicht aus einer einzelnen Datei ergibt.
 ## Kommandos
 
 ```
-node --test test/*.test.js           # gesamte Suite (aktuell 246 Tests)
+node --test test/*.test.js           # gesamte Suite (aktuell 248 Tests)
 node --test test/parser.test.js      # eine einzelne Datei
 node test/browser/run.js             # die Browser-Prüfungen für index.html
 python3 -m http.server 8000          # zum Ausprobieren, dann http://localhost:8000/
@@ -49,7 +49,7 @@ hineingereicht — `opts.now`, `opts.rng`, das Storage-Objekt mit
 `getItem`/`setItem`. Die Sprache gehört in dieselbe Reihe: sie wird als
 Parameter hineingereicht, `logic.js` liest sie nie selbst aus einem Profil.
 Genau das macht Scheduler, Speicherschicht und Textbildung ohne Browser
-testbar, und genau daran hängen die 246 Tests.
+testbar, und genau daran hängen die 248 Tests.
 
 Die einzige erlaubte Ausnahme ist `typeof self !== 'undefined' ? self : this`
 in der UMD-Hülle. `logic.js` muss außerdem CommonJS-kompatibel bleiben — kein
@@ -278,9 +278,12 @@ sind mehrfach falsch umgesetzt worden:
   sonst würde die folgende Antwort ab dem Ende des Zögerns gemessen.
 - **Die nachgesprochene Aufgabe ist keine Antwort.** Kinder sagen „70 geteilt
   durch 7“ und überlegen dann; gewertet wurde die letzte Zahl, und die Karte
-  fiel auf Box 0. `ML.chooseSpokenAnswer` bekommt deshalb `operands` und
-  überspringt, was genau aus diesen beiden Zahlen besteht — danach gilt dasselbe
-  wie ohne Zahl (siehe oben), samt Freigabe des Sprechschlusses über `gradable`.
+  fiel auf Box 0. `ML.chooseSpokenAnswer` bekommt deshalb `operands`: besteht die
+  erste brauchbare Alternative genau aus diesen beiden Zahlen, gilt dasselbe wie
+  ohne Zahl (siehe oben), samt Freigabe des Sprechschlusses über `gradable`. Auf
+  die nächste Alternative auszuweichen wäre falsch: das ist meist dieselbe
+  Aufgabe, nur verhört („70 geteilt durch 8“). Steht das richtige Ergebnis in
+  irgendeiner Alternative, zählt es wie immer.
   Enthält die Aufgabe ihr Ergebnis (`36 : 6`, `1 × 7`), zählt sie weiter als
   richtig. Eine einzelne Zahl ist immer eine Antwort, auch ein Operand.
 - **Ein unfertiges Erkennungsergebnis wertet nichts.** Der Erkenner liefert

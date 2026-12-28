@@ -335,16 +335,42 @@ test('a question that holds its own result still counts as correct', () => {
   assert.strictEqual(choose([seg(true, '1 mal 7')], asked('mul', '1x7')).value, 7);
 });
 
-test('an alternative that is only the question is skipped', () => {
-  const right = choose([seg(true, '70 geteilt durch 7', '70 geteilt durch 7 10')], DIV70);
-  assert.strictEqual(right.value, 10);
-  assert.strictEqual(right.alternative, 1);
-  const wrong = choose([seg(true, '70 geteilt durch 7', 'neun')], DIV70);
-  assert.strictEqual(wrong.value, 9);
-  assert.strictEqual(wrong.alternative, 1);
-  assert.strictEqual(
-    choose([seg(true, '70 geteilt durch 7', 'siebzig geteilt durch sieben')], DIV70).status,
-    'pending');
+test('when the first candidate is only the question, no other alternative costs the card', () => {
+  // The alternatives of a repeated question are mostly the same question
+  // misheard, and their last number is no answer either.
+  for (const [first, second] of [
+    ['70 geteilt durch 7', '70 geteilt durch 8'],
+    ['70 geteilt durch 7', 'neun'],
+    ['70 geteilt durch 7', 'siebzig geteilt durch sieben']
+  ]) {
+    const open = choose([seg(true, first, second)], DIV70);
+    assert.strictEqual(open.status, 'pending', second);
+    assert.strictEqual(open.value, null, second);
+    assert.strictEqual(open.gradable, false, second);
+    const concluded = choose([seg(false, first, second)], { ...DIV70, assumeFinal: true });
+    assert.strictEqual(concluded.status, 'none', second);
+    assert.strictEqual(concluded.value, null, second);
+  }
+  // The first USABLE candidate decides: rank 0 may hold no number at all.
+  const later = choose([seg(true, 'karotte', '70 geteilt durch 7', '70 geteilt durch 8')], DIV70);
+  assert.strictEqual(later.status, 'pending');
+  assert.strictEqual(later.gradable, false);
+});
+
+test('the expected value in any alternative wins over the repeated question', () => {
+  for (const second of ['10', '70 geteilt durch 7 10']) {
+    const out = choose([seg(true, '70 geteilt durch 7', second)], DIV70);
+    assert.strictEqual(out.status, 'value');
+    assert.strictEqual(out.value, 10);
+    assert.strictEqual(out.alternative, 1);
+  }
+});
+
+test('an answer in front of the repeated question is graded', () => {
+  const out = choose([seg(true, '5', '70 geteilt durch 7')], DIV70);
+  assert.strictEqual(out.status, 'value');
+  assert.strictEqual(out.value, 5);
+  assert.strictEqual(out.alternative, 0);
 });
 
 test('the answer in the segment after the question is graded', () => {

@@ -13,7 +13,7 @@
      place it is written down; the menu reads it from here. Every commit that
      touches index.html or logic.js raises it exactly once — patch for fixes,
      minor for new behaviour. See CLAUDE.md. */
-  var VERSION = '1.2.2';
+  var VERSION = '1.2.3';
 
   /* ===================================================================
      Section 0 — languages
@@ -610,9 +610,7 @@
       }
       var text = parts.join(' ');
       var numbers = parseNumbers(text, o.lang);
-      if (numbers.length > 0 && !isQuestionOnly(numbers, o.operands, o.expected)) {
-        candidates.push({ rank: r, text: text, numbers: numbers });
-      }
+      if (numbers.length > 0) candidates.push({ rank: r, text: text, numbers: numbers });
     }
     if (candidates.length === 0) { out.status = noNumber; return out; }
 
@@ -624,7 +622,16 @@
     // Otherwise the LAST number of the first usable alternative counts:
     // whoever says the whole sum out loud means their result with the last
     // number.
-    if (pick === null) pick = candidates[0];
+    if (pick === null) {
+      pick = candidates[0];
+      // Unless that one is only the question said again. The other alternatives
+      // are then mostly the same question misheard — „70 geteilt durch 8“ — so
+      // none of them may cost the card either.
+      if (isQuestionOnly(pick.numbers, o.operands, o.expected)) {
+        out.status = noNumber;
+        return out;
+      }
+    }
 
     out.status = 'value';
     out.value = pick.numbers.indexOf(o.expected) !== -1
