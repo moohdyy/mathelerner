@@ -1,7 +1,8 @@
 # Division und Addition — Design
 
 Datum: 2026-12-28
-Status: verbindlich
+Status: verbindlich; Reihen-Regel und Zahlenräume ersetzt durch
+`2026-12-28-auswahl-design.md` und hier nachgezogen
 
 ## Absicht
 
@@ -14,7 +15,7 @@ nicht um das Abhaken konkreter Aufgaben**.
 
 - Drei Übungsarten: Mal, Geteilt, Plus. **Beliebig kombinierbar**, pro Profil gespeichert.
 - Division mit eigenem Lernfortschritt, nach denselben Regeln wie das Einmaleins.
-- Addition als endlose Übung, Zahlenräume „bis 20“ und „20 bis 100“, ebenfalls kombinierbar.
+- Addition als endlose Übung, Zahlenräume „bis 10“, „10 bis 20“ und „20 bis 100“, ebenfalls kombinierbar.
 - Bestehender Fortschritt bleibt vollständig erhalten.
 
 ## Nicht-Ziele
@@ -49,18 +50,20 @@ Punktewertung.
 | Zeile unten | noch n von m offen | noch n von m offen (gemeinsam mit Mal) | Plus heute: n, davon k richtig |
 | Fertig-Bildschirm | nur ohne Plus | nur ohne Plus | nie |
 
-- **Geteilt:** `42 : 7` kommt nur dran, wenn 6 **und** 7 ausgewählt sind.
+- **Geteilt:** `42 : 7` kommt dran, wenn 6 **oder** 7 ausgewählt ist, bei „nur
+  schwere“ nur, wenn beide schwer sind.
 - **Plus, falsche Antwort:** Lösung zeigen, mit „Weiter“ zur nächsten Aufgabe.
 - **Mischung:** Unter den gewählten Übungsarten, die gerade etwas zu fragen
   haben, wird gleichverteilt gelost. Sonst verdrängte eine die anderen.
 - **Alles gemeistert:** Ist Plus gewählt, geht es mit Plus weiter. Der
   Fertig-Bildschirm und das freie Weiterüben kommen nur ohne Plus.
-- **Zahlenräume** sind Abschnitte nach der Summe: „bis 20“ heißt 2 bis 20,
-  „20 bis 100“ heißt 21 bis 100. Gewählte Abschnitte kommen gleich oft dran.
+- **Zahlenräume** sind Abschnitte nach der Summe: „bis 10“ heißt 2 bis 10,
+  „10 bis 20“ heißt 11 bis 20, „20 bis 100“ heißt 21 bis 100. Gewählte Abschnitte kommen gleich oft dran.
 - **Änderung der Auswahl** im Menü: Passt die wartende Aufgabe nicht mehr dazu,
   wird sie ungewertet verworfen und beim Schließen kommt eine neue. Eine offene
   Fehleranzeige bleibt stehen, bis sie bestätigt ist.
-- **Mindestens eine** Übungsart und ein Zahlenraum bleiben immer gewählt.
+- **Mindestens eine** Übungsart bleibt immer gewählt. Ist kein Zahlenraum mehr
+  gewählt, gilt wieder „Alle“.
 
 ### Menü
 
@@ -70,7 +73,7 @@ Der Umschalter steht oben in den Einstellungen:
 Übungsarten   [✓ Mal]  [✓ Geteilt]  [  Plus]
 
 wenn Mal oder Geteilt gewählt ist:   wenn Plus gewählt ist:
-  Zeitschwelle                         Zahlenraum  [✓ bis 20] [✓ 20 bis 100]
+  Zeitschwelle                         Zahlenraum  [✓ Alle] [bis 10] [10 bis 20] [20 bis 100]
   Zahlenreihen (gemeinsam)             Plus heute: 24, davon 21 richtig
   Fortschritt, Boxen
   je Übungsart ein Raster
@@ -90,7 +93,7 @@ Weiterhin nur `logic.js` und `index.html`, keine Abhängigkeit.
 | Feld | Inhalt | heilt auf |
 |---|---|---|
 | `settings.modes` | Teilmenge von `'mul'`, `'div'`, `'add'` | `['mul']` |
-| `settings.addRanges` | Teilmenge von `20`, `100` | `[20, 100]` |
+| `settings.addSections` | Teilmenge von `10`, `20`, `100` | `[10, 20, 100]` |
 | `divCards` | 100 Karten, Schlüssel `Ergebnis x Teiler` | je fehlender Karte eine neue |
 | `practice.add` | `{ day, answered, correct }` | leer |
 

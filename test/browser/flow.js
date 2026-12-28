@@ -11,7 +11,9 @@ console.log = function (...a) { lines.push(a.join(' ')); realLog.apply(console, 
 
 /* ---- the completion screen gives way to newly selected rows ---- */
 app.setRows([7]);
-Object.assign(cards()['7x7'], { box: 3, due: Date.now() + 1e9 });
+for (const key of ML.selectedCardKeys(app.profile().settings)) {
+  Object.assign(cards()[key], { box: 3, due: Date.now() + 1e9 });
+}
 app.nextQuestion();
 const doneShown = !document.getElementById('done').hidden;
 app.openMenu();

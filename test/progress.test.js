@@ -205,7 +205,7 @@ test('cardViews delivers all 100 cards in every language', () => {
 test('the distribution counts only the cards of selected rows', () => {
   const p = profile({ '3x7': { box: 2 }, '1x1': { box: 2 } });
   p.settings.rows = [3, 7];
-  assert.deepStrictEqual(ML.boxDistribution(p), [3, 0, 1, 0], '3x3, 3x7, 7x3, 7x7');
+  assert.deepStrictEqual(ML.boxDistribution(p), [35, 0, 1, 0], '1x1 is out');
 });
 
 test('the card grid keeps all 100 cards and marks the selected ones', () => {
@@ -213,10 +213,11 @@ test('the card grid keeps all 100 cards and marks the selected ones', () => {
   p.settings.rows = [3, 7];
   const views = ML.cardViews(p, NOW, 'de');
   assert.strictEqual(views.length, 100);
-  assert.strictEqual(views.filter((v) => v.selected).length, 4);
+  assert.strictEqual(views.filter((v) => v.selected).length, 36);
   const byKey = Object.fromEntries(views.map((v) => [v.key, v]));
   assert.ok(byKey['3x7'].selected);
-  assert.ok(!byKey['3x10'].selected, 'the tens are switched off');
+  assert.ok(byKey['3x10'].selected, 'one selected number is enough');
+  assert.ok(!byKey['2x10'].selected);
 });
 
 test('without a stored selection every card is marked as selected', () => {
@@ -227,11 +228,11 @@ test('without a stored selection every card is marked as selected', () => {
 
 
 test('a resting card says so instead of looking untouched', () => {
-  const p = profile({ '3x10': { box: 1, seen: 4, correct: 3 } });
+  const p = profile({ '2x10': { box: 1, seen: 4, correct: 3 } });
   p.settings.rows = [3, 7];
   const byKey = Object.fromEntries(ML.cardViews(p, NOW, 'de').map((v) => [v.key, v]));
-  assert.ok(byKey['3x10'].description.includes(ML.t('de', 'card.resting')));
-  assert.ok(byKey['3x10'].description.includes('3 von 4 richtig'), 'the progress stays visible');
+  assert.ok(byKey['2x10'].description.includes(ML.t('de', 'card.resting')));
+  assert.ok(byKey['2x10'].description.includes('3 von 4 richtig'), 'the progress stays visible');
   assert.ok(!byKey['3x7'].description.includes(ML.t('de', 'card.resting')));
 });
 

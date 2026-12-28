@@ -25,58 +25,94 @@ test('normalizeRows never hands back the caller its own array', () => {
   assert.notStrictEqual(ML.normalizeRows(undefined), ML.ALL_ROWS, 'no reference to the constant');
 });
 
-test('a card is asked only when both of its factors are selected', () => {
-  assert.ok(!ML.cardSelected(7, 3, [7]), 'the three is switched off, so 7x3 is out');
-  assert.ok(ML.cardSelected(7, 3, [3, 7]));
-  assert.ok(!ML.cardSelected(3, 4, [7]));
+const HARD = { rows: ML.HARD_ROWS, rowsHard: true };
+
+test('a card is asked when one of its factors is selected', () => {
+  assert.ok(ML.cardSelected(7, 3, { rows: [7] }));
+  assert.ok(ML.cardSelected(3, 7, { rows: [7] }), 'both directions are treated alike');
+  assert.ok(ML.cardSelected(7, 7, { rows: [7] }));
+  assert.ok(!ML.cardSelected(3, 4, { rows: [7] }));
 });
 
-test('both directions are treated alike', () => {
-  assert.strictEqual(ML.cardSelected(7, 3, [3, 7]), ML.cardSelected(3, 7, [3, 7]));
-  assert.strictEqual(ML.cardSelected(7, 10, [3, 7]), ML.cardSelected(10, 7, [3, 7]));
+test('with the hard ones only, both factors have to be hard', () => {
+  assert.ok(ML.cardSelected(7, 3, HARD));
+  assert.ok(!ML.cardSelected(7, 2, HARD));
+  assert.ok(!ML.cardSelected(10, 7, HARD));
 });
 
-test('dropping the ones and the tens leaves 64 of the 100 cards', () => {
-  const rows = [2, 3, 4, 5, 6, 7, 8, 9];
-  assert.strictEqual(ML.selectedCardKeys(rows).length, 64);
-  assert.ok(!ML.selectedCardKeys(rows).includes('3x10'));
-  assert.ok(!ML.selectedCardKeys(rows).includes('1x8'));
+test('the size of the selection', () => {
+  const size = (settings) => ML.selectedCardKeys(settings).length;
+  assert.strictEqual(size({ rows: [7] }), 19);
+  assert.strictEqual(size({ rows: [7, 8] }), 36);
+  assert.strictEqual(size(HARD), 36);
+  assert.strictEqual(size({ rows: ML.ALL_ROWS }), 100);
+});
+
+test('the six hard numbers tapped one by one are not the hard ones only', () => {
+  // 10 x 7 holds a selected number; only the two pairings of 1, 2, 5, 10 are out.
+  assert.strictEqual(
+    ML.selectedCardKeys({ rows: ML.HARD_ROWS, rowsHard: false }).length, 100 - 16);
 });
 
 test('the selected keys keep the order of the full pool', () => {
-  const keys = ML.selectedCardKeys([3, 7]);
-  assert.deepStrictEqual(keys, ['3x3', '3x7', '7x3', '7x7']);
-});
-
-test('a single row leaves its square alone', () => {
-  assert.deepStrictEqual(ML.selectedCardKeys([7]), ['7x7']);
-});
-
-test('the hard rows are 36 of the 100 cards', () => {
-  assert.strictEqual(ML.selectedCardKeys(ML.HARD_ROWS).length, 36);
+  const keys = ML.selectedCardKeys({ rows: [7] });
+  assert.deepStrictEqual(keys, ML.ALL_CARD_KEYS.filter((k) => keys.includes(k)));
+  assert.deepStrictEqual(keys.slice(0, 2), ['1x7', '2x7']);
 });
 
 test('a broken selection selects every card instead of none', () => {
   assert.strictEqual(ML.selectedCardKeys(undefined).length, 100);
-  assert.strictEqual(ML.selectedCardKeys([]).length, 100);
+  assert.strictEqual(ML.selectedCardKeys({}).length, 100);
+  assert.strictEqual(ML.selectedCardKeys({ rows: [] }).length, 100);
 });
 
-test('toggling adds a row and removes it again', () => {
-  assert.deepStrictEqual(ML.toggleRow([3, 7], 5), [3, 5, 7]);
-  assert.deepStrictEqual(ML.toggleRow([3, 5, 7], 5), [3, 7]);
+test('hard ones only is a state of its own, valid only with the hard rows', () => {
+  assert.strictEqual(ML.hardOnly(HARD), true);
+  assert.strictEqual(ML.hardOnly({ rows: ML.HARD_ROWS, rowsHard: false }), false);
+  assert.strictEqual(ML.hardOnly({ rows: [7], rowsHard: true }), false);
+  assert.strictEqual(ML.hardOnly({ rows: ML.ALL_ROWS, rowsHard: true }), false);
+  assert.strictEqual(ML.hardOnly({ rows: ML.HARD_ROWS }), true, 'a state from before the field');
+  for (const bad of [null, 'true', 1, {}]) {
+    assert.strictEqual(ML.hardOnly({ rows: ML.HARD_ROWS, rowsHard: bad }), false);
+  }
 });
 
-test('the last row cannot be switched off — there would be nothing to ask', () => {
-  assert.deepStrictEqual(ML.toggleRow([4], 4), [4]);
+test('a tap selects: all, one, more, fewer and back to all', () => {
+  const tap = (selection, n) => ML.tapSelection(selection, ML.ALL_ROWS, n);
+  assert.deepStrictEqual(tap(ML.ALL_ROWS, 7), [7]);
+  assert.deepStrictEqual(tap([7], 8), [7, 8]);
+  assert.deepStrictEqual(tap([8], 7), [7, 8], 'sorted');
+  assert.deepStrictEqual(tap([7, 8], 7), [8]);
+  assert.deepStrictEqual(tap([8], 8), ML.ALL_ROWS);
+  assert.deepStrictEqual(tap([1, 2, 3, 4, 5, 6, 7, 8, 9], 10), ML.ALL_ROWS);
+  assert.deepStrictEqual(tap(tap(ML.ALL_ROWS, 7), 7), ML.ALL_ROWS);
 });
 
-test('toggling an impossible row changes nothing', () => {
-  assert.deepStrictEqual(ML.toggleRow([3, 7], 11), [3, 7]);
-  assert.deepStrictEqual(ML.toggleRow([3, 7], 0), [3, 7]);
+test('the same tap serves the addition sections', () => {
+  const tap = (selection, n) => ML.tapSelection(selection, ML.ADD_SECTIONS, n);
+  assert.deepStrictEqual(tap([10, 20, 100], 10), [10]);
+  assert.deepStrictEqual(tap([10], '100'), [10, 100], 'digit strings count');
+  assert.deepStrictEqual(tap([10, 100], 20), [10, 20, 100]);
+  assert.deepStrictEqual(tap([10], 10), [10, 20, 100]);
 });
 
-test('toggling leaves the given selection untouched', () => {
+test('no single number is chosen under "all" and under the hard ones', () => {
+  assert.deepStrictEqual(ML.singleRows({ rows: ML.ALL_ROWS }), []);
+  assert.deepStrictEqual(ML.singleRows(HARD), []);
+  assert.deepStrictEqual(ML.singleRows({ rows: [7, 8] }), [7, 8]);
+  assert.deepStrictEqual(ML.singleRows({ rows: ML.HARD_ROWS, rowsHard: false }), ML.HARD_ROWS);
+  assert.deepStrictEqual(ML.tapSelection(ML.singleRows(HARD), ML.ALL_ROWS, 7), [7],
+    'a tap starts anew from the hard ones');
+});
+
+test('tapping something impossible changes nothing', () => {
+  assert.deepStrictEqual(ML.tapSelection([3, 7], ML.ALL_ROWS, 11), [3, 7]);
+  assert.deepStrictEqual(ML.tapSelection(ML.ALL_ROWS, ML.ALL_ROWS, 'x'), ML.ALL_ROWS);
+});
+
+test('tapping leaves the given arrays untouched', () => {
   const rows = [3, 7];
-  ML.toggleRow(rows, 5);
+  ML.tapSelection(rows, ML.ALL_ROWS, 5);
   assert.deepStrictEqual(rows, [3, 7]);
+  assert.notStrictEqual(ML.tapSelection([7], ML.ALL_ROWS, 7), ML.ALL_ROWS);
 });

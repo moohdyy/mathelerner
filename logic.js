@@ -13,7 +13,7 @@
      place it is written down; the menu reads it from here. Every commit that
      touches index.html or logic.js raises it exactly once — patch for fixes,
      minor for new behaviour. See CLAUDE.md. */
-  var VERSION = '1.2.3';
+  var VERSION = '1.3.0';
 
   /* ===================================================================
      Section 0 — languages
@@ -163,19 +163,19 @@
         'mode.add': 'Plus',
         'modes.lastOne': 'Mindestens eine Übungsart muss ausgewählt bleiben.',
 
-        'rows.hint': 'Abgefragt wird eine Aufgabe nur, wenn beide Zahlen ausgewählt sind. ' +
-          'Beim Teilen zählen der Teiler und das Ergebnis: 42 : 7 kommt nur dran, ' +
-          'wenn 6 und 7 ausgewählt sind.',
-        'rows.all': 'alle',
+        'rows.hint': 'Tippe an, was du üben willst. Eine Aufgabe kommt dran, wenn eine ' +
+          'ihrer Zahlen ausgewählt ist. Beim Teilen zählen der Teiler und das Ergebnis.',
+        'rows.hintHard': 'Es kommen nur Aufgaben dran, in denen beide Zahlen schwer ' +
+          'sind: 3, 4, 6, 7, 8 oder 9.',
+        'rows.all': 'Alle',
         'rows.hard': 'nur schwere',
         'rows.rowLabel': 'Reihe {n}',
         'rows.count': { one: '1 von {total} Aufgaben ausgewählt',
                         other: '{n} von {total} Aufgaben ausgewählt' },
-        'rows.lastOne': 'Mindestens eine Zahl muss ausgewählt bleiben.',
 
-        'range.20': 'bis 20',
+        'range.10': 'bis 10',
+        'range.20': '10 bis 20',
         'range.100': '20 bis 100',
-        'ranges.lastOne': 'Mindestens ein Zahlenraum muss ausgewählt bleiben.',
         'practice.today': 'Plus heute: {n}, davon {correct} richtig',
 
         'trainer.answerLabel': 'Antwort',
@@ -301,19 +301,19 @@
         'mode.add': 'Plus',
         'modes.lastOne': 'At least one kind of practice has to stay selected.',
 
-        'rows.hint': 'A question is only asked when both of its numbers are selected. ' +
-          'For division the divisor and the result count: 42 ÷ 7 only comes up when ' +
-          '6 and 7 are selected.',
-        'rows.all': 'all',
+        'rows.hint': 'Tap what you want to practise. A question comes up when one of its ' +
+          'numbers is selected. For division the divisor and the result count.',
+        'rows.hintHard': 'Only questions in which both numbers are hard ones come up: ' +
+          '3, 4, 6, 7, 8 or 9.',
+        'rows.all': 'All',
         'rows.hard': 'hard ones only',
         'rows.rowLabel': 'row {n}',
         'rows.count': { one: '1 of {total} questions selected',
                         other: '{n} of {total} questions selected' },
-        'rows.lastOne': 'At least one number has to stay selected.',
 
-        'range.20': 'up to 20',
+        'range.10': 'up to 10',
+        'range.20': '10 to 20',
         'range.100': '20 to 100',
-        'ranges.lastOne': 'At least one range has to stay selected.',
         'practice.today': 'Plus today: {n}, {correct} correct',
 
         'trainer.answerLabel': 'Answer',
@@ -700,8 +700,8 @@
     return { box: 0, due: 0, refreshLevel: 0, seen: 0, correct: 0, bestMs: null, lastMs: null };
   }
 
-  // Which rows are being asked at all. A row is a factor; the selection is the
-  // set of numbers a question may hold.
+  // The rows to choose from. A row is a factor; `settings.rows` holds the
+  // chosen ones, all ten of them meaning "all".
   var ALL_ROWS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
   // The quick choice "hard ones only". The rows left out are the ones a child
@@ -725,40 +725,62 @@
     return rows.sort(function (x, y) { return x - y; });
   }
 
-  // A card is asked only when BOTH of its factors belong to selected rows.
-  // "Leave the tens out" has to mean that no question holds a ten — with one
-  // factor being enough, 3x10 would stay in because the three is selected,
-  // and switching off an easy row would achieve nothing. Both writings are
-  // treated alike: the rule does not care which factor comes first.
-  function cardSelected(a, b, rows) {
-    var list = normalizeRows(rows);
-    return list.indexOf(a) !== -1 && list.indexOf(b) !== -1;
+  // "Hard ones only" is a state of its own beside the rows: the same six
+  // numbers tapped one by one are an ordinary selection. It is valid only
+  // together with exactly those rows. A missing field comes from a version
+  // before it existed, where these six rows could only mean the quick choice.
+  function hardOnly(settings) {
+    var hard = settings ? settings.rowsHard : false;
+    if (hard !== true && hard !== undefined) return false;
+    return normalizeRows(settings && settings.rows).join() === HARD_ROWS.join();
+  }
+
+  // THE rule for rows, the only place that knows it: a card is asked when ONE
+  // of its factors is selected, so that a single tap on the seven brings the
+  // whole row of seven. With the hard ones only, both have to be hard —
+  // otherwise 7 x 10 would count as a hard one. It takes the settings as a
+  // whole: whoever passes the rows along cannot leave the hard ones behind.
+  function cardSelected(a, b, settings) {
+    var list = normalizeRows(settings && settings.rows);
+    var hasA = list.indexOf(a) !== -1, hasB = list.indexOf(b) !== -1;
+    return hardOnly(settings) ? hasA && hasB : hasA || hasB;
   }
 
   // The selected cards in the order of the full pool, so grid and counter
-  // never disagree about what "64 of 100" means.
-  function selectedCardKeys(rows) {
-    var list = normalizeRows(rows), keys = [], i, ab;
-    for (i = 0; i < ALL_CARD_KEYS.length; i++) {
-      ab = parseCardKey(ALL_CARD_KEYS[i]);
-      if (cardSelected(ab.a, ab.b, list)) keys.push(ALL_CARD_KEYS[i]);
-    }
-    return keys;
+  // never disagree about what "36 of 100" means.
+  function selectedCardKeys(settings) {
+    return ALL_CARD_KEYS.filter(function (key) {
+      var ab = parseCardKey(key);
+      return cardSelected(ab.a, ab.b, settings);
+    });
   }
 
-  // Switching a row on or off. The last remaining row stays on: without a row
-  // there is no card to ask, and the trainer would show "all done" to a child
-  // who has learned nothing.
-  function toggleRow(rows, n) {
-    var list = normalizeRows(rows), at = list.indexOf(Number(n));
-    if (ALL_ROWS.indexOf(Number(n)) === -1) return list;
-    if (at === -1) {
-      list.push(Number(n));
-      return list.sort(function (x, y) { return x - y; });
-    }
-    if (list.length === 1) return list;
-    list.splice(at, 1);
-    return list;
+  // A full selection is "all", and under "all" no single button is on.
+  function singles(selection, all) {
+    return selection.length === all.length ? [] : selection.slice();
+  }
+
+  // The rows chosen one by one — the number buttons that are on.
+  function singleRows(settings) {
+    return hardOnly(settings) ? [] : singles(normalizeRows(settings && settings.rows), ALL_ROWS);
+  }
+
+  function singleAddSections(settings) {
+    return singles(normalizeAddSections(settings && settings.addSections), ADD_SECTIONS);
+  }
+
+  // A tap on one value of a selection, for rows and addition sections alike.
+  // From "all" the first tap leaves only this one, further taps add, a tap on
+  // a chosen one removes it. With nothing left it is "all" again — an empty
+  // selection would leave no question to ask.
+  function tapSelection(selection, all, value) {
+    var n = Number(value), chosen, next;
+    if (all.indexOf(n) === -1) return selection.slice();
+    chosen = singles(selection, all);
+    next = all.filter(function (v) {
+      return v === n ? chosen.indexOf(v) === -1 : chosen.indexOf(v) !== -1;
+    });
+    return next.length === 0 ? all.slice() : next;
   }
 
   // The kinds of exercise. A card mode owns a card set in the profile; MODES
@@ -781,7 +803,7 @@
     return modes;
   }
 
-  // The last remaining mode stays on, like the last row.
+  // The last remaining mode stays on: there is no "all" to fall back to.
   function toggleMode(modes, mode) {
     var list = normalizeModes(modes), at = list.indexOf(mode), i, out = [];
     if (MODES.indexOf(mode) === -1) return list;
@@ -792,50 +814,43 @@
     return out;
   }
 
-  // The number ranges of addition: sums up to 20, and sums above 20 up to 100.
-  // A sum belongs to exactly one range, so the ranges can be combined freely.
-  var ADD_RANGES = [20, 100];
+  // The sections of addition, named by their highest sum: 2 to 10, 11 to 20,
+  // 21 to 100. A sum belongs to exactly one, so they can be combined freely.
+  var ADD_SECTIONS = [10, 20, 100];
 
-  function addRangeOf(sum) { return sum <= 20 ? 20 : 100; }
+  function addSectionOf(sum) { return sum <= 10 ? 10 : sum <= 20 ? 20 : 100; }
 
-  // A broken selection heals to both ranges, never to "nothing". Always a
+  // A broken selection heals to all sections, never to "nothing". Always a
   // fresh array, in ascending order.
-  function normalizeAddRanges(value) {
-    var out = [], i;
-    if (Object.prototype.toString.call(value) === '[object Array]') {
-      for (i = 0; i < ADD_RANGES.length; i++) {
-        if (value.indexOf(ADD_RANGES[i]) !== -1) out.push(ADD_RANGES[i]);
-      }
-    }
-    return out.length === 0 ? ADD_RANGES.slice() : out;
+  function normalizeAddSections(value) {
+    var out = Array.isArray(value)
+      ? ADD_SECTIONS.filter(function (n) { return value.indexOf(n) !== -1; }) : [];
+    return out.length === 0 ? ADD_SECTIONS.slice() : out;
   }
 
-  // The last remaining range stays on, like the last row.
-  function toggleAddRange(ranges, n) {
-    var list = normalizeAddRanges(ranges), at = list.indexOf(Number(n)), i, out = [];
-    if (ADD_RANGES.indexOf(Number(n)) === -1) return list;
-    if (at !== -1 && list.length === 1) return list;
-    for (i = 0; i < ADD_RANGES.length; i++) {
-      if (ADD_RANGES[i] === Number(n) ? at === -1 : list.indexOf(ADD_RANGES[i]) !== -1) {
-        out.push(ADD_RANGES[i]);
-      }
+  // `addRanges` is what versions before 1.3.0 stored. Its 20 meant "2 to 20",
+  // which is two sections now — hence the new name.
+  function sectionsFromRanges(ranges) {
+    var out = [];
+    if (Array.isArray(ranges)) {
+      if (ranges.indexOf(20) !== -1) out.push(10, 20);
+      if (ranges.indexOf(100) !== -1) out.push(100);
     }
-    return out;
+    return normalizeAddSections(out);
   }
 
-  // An addition such as '47+38'. Three rng calls per attempt: the range, the
+  // An addition such as '47+38'. Three rng calls per attempt: the section, the
   // sum within it, the first summand from [1, sum - 1] — so neither summand is
-  // ever 0. The range is drawn first so that both ranges come up equally often
-  // although the small one holds far fewer sums. Recent questions are avoided
+  // ever 0. The section is drawn first so that all come up equally often
+  // although the small ones hold far fewer sums. Recent questions are avoided
   // for a limited number of attempts; a stuck rng then still yields a question.
   function pickAddition(opts) {
-    var ranges = normalizeAddRanges(opts.ranges), recent = opts.recent || [];
-    var key = null, tries, r, lo, hi, sum, a;
+    var sections = normalizeAddSections(opts.sections), recent = opts.recent || [];
+    var key = null, tries, lo, hi, sum, a;
     function draw(n) { return Math.min(Math.floor(opts.rng() * n), n - 1); }
     for (tries = 0; tries < 20; tries++) {
-      r = ranges[draw(ranges.length)];
-      lo = r === 20 ? 2 : 21;
-      hi = r;
+      hi = sections[draw(sections.length)];
+      lo = hi === 10 ? 2 : hi === 20 ? 11 : 21;
       sum = lo + draw(hi - lo + 1);
       a = 1 + draw(sum - 1);
       key = a + '+' + (sum - a);
@@ -885,15 +900,16 @@
   }
 
   // Whether a task belongs to the current selection: its mode is chosen and
-  // both factors of its card are selected rows. For division the factors are
-  // the result and the divisor, not the dividend.
+  // its card or the section of its sum is selected. For division the factors
+  // are the result and the divisor, not the dividend.
   function questionSelected(t, settings) {
     if (!t || normalizeModes(settings && settings.modes).indexOf(t.mode) === -1) return false;
     if (t.mode === 'add') {
-      return normalizeAddRanges(settings && settings.addRanges).indexOf(addRangeOf(t.expected)) !== -1;
+      return normalizeAddSections(settings && settings.addSections)
+        .indexOf(addSectionOf(t.expected)) !== -1;
     }
     var ab = parseCardKey(t.key);
-    return cardSelected(ab.a, ab.b, settings && settings.rows);
+    return cardSelected(ab.a, ab.b, settings);
   }
 
   var DAY_MS = 86400000;
@@ -960,10 +976,10 @@
 
   var REFRESH_EVERY = 5;
 
+  // `opts.settings` carries the selection as a whole, see cardSelected.
   function pickNext(cards, opts) {
     var recent = opts.recent.slice(-RECENT_MEMORY);
     var keys = Object.keys(cards);
-    var rows = normalizeRows(opts.rows);
     var i, key, card, ab;
 
     var learning = [];
@@ -972,10 +988,10 @@
       key = keys[i];
       card = cards[key];
       // The selection filters here, once, for the learning pool and the
-      // refreshes alike — a switched-off row must not come back through the
+      // refreshes alike — what is not selected must not come back through the
       // refresh plan either.
       ab = parseCardKey(key);
-      if (!cardSelected(ab.a, ab.b, rows)) continue;
+      if (!cardSelected(ab.a, ab.b, opts.settings)) continue;
       if (card.box < BOX_MASTERED) learning.push(key);
       else if (card.due > 0 && card.due <= opts.now) due.push(key);
     }
@@ -1005,7 +1021,6 @@
   // key means a different question in each mode.
   function pickQuestion(profile, opts) {
     var settings = profile.settings || {};
-    var rows = normalizeRows(settings.rows);
     var chosen = normalizeModes(settings.modes), left = [], mode, key, at, i;
     var recent = opts.recent || {};
     // Addition owns no cards and always has something to ask, so it is drawn
@@ -1018,17 +1033,17 @@
       if (at >= left.length) at = left.length - 1;
       mode = left.splice(at, 1)[0];
       if (mode === 'add') {
-        return { mode: 'add', key: pickAddition({ ranges: settings.addRanges,
+        return { mode: 'add', key: pickAddition({ sections: settings.addSections,
           recent: recent.add || [], rng: opts.rng }), fromFreePlay: false };
       }
       key = pickNext(cardsFor(profile, mode), {
         now: opts.now, recent: recent[mode] || [], answered: opts.answered,
-        refreshesShown: opts.refreshesShown, rows: rows, rng: opts.rng
+        refreshesShown: opts.refreshesShown, settings: settings, rng: opts.rng
       });
       if (key !== null) return { mode: mode, key: key, fromFreePlay: false };
     }
     if (!opts.freeplay) return null;
-    var modes = chosenCardModes(settings), keys = selectedCardKeys(rows);
+    var modes = chosenCardModes(settings), keys = selectedCardKeys(settings);
     mode = modes[Math.min(Math.floor(opts.rng() * modes.length), modes.length - 1)];
     key = keys[Math.min(Math.floor(opts.rng() * keys.length), keys.length - 1)];
     return { mode: mode, key: key, fromFreePlay: true };
@@ -1214,8 +1229,8 @@
   var STORAGE_KEY = 'mathelerner.v1';
   var STATE_VERSION = 1;
   var DEFAULT_SETTINGS = { tts: false, stt: false, thresholdMs: DEFAULT_THRESHOLD_MS,
-                           lang: DEFAULT_LANGUAGE, rows: ALL_ROWS.slice(),
-                           modes: ['mul'], addRanges: ADD_RANGES.slice() };
+                           lang: DEFAULT_LANGUAGE, rows: ALL_ROWS.slice(), rowsHard: false,
+                           modes: ['mul'], addSections: ADD_SECTIONS.slice() };
 
   function defaultState() {
     return { version: STATE_VERSION, activeProfile: null, profiles: {} };
@@ -1260,8 +1275,9 @@
                   thresholdMs: DEFAULT_SETTINGS.thresholdMs,
                   lang: LOCALES[lang] ? lang : DEFAULT_LANGUAGE,
                   rows: normalizeRows(DEFAULT_SETTINGS.rows),
+                  rowsHard: DEFAULT_SETTINGS.rowsHard,
                   modes: normalizeModes(DEFAULT_SETTINGS.modes),
-                  addRanges: normalizeAddRanges(DEFAULT_SETTINGS.addRanges) },
+                  addSections: normalizeAddSections(DEFAULT_SETTINGS.addSections) },
       cards: cards,
       divCards: divCards,
       practice: newPractice(),
@@ -1320,6 +1336,7 @@
         // Same reasoning for the row selection: a missing or damaged value
         // heals to "ask everything" instead of costing a version bump.
         pr.settings.rows = normalizeRows(pr.settings.rows);
+        pr.settings.rowsHard = hardOnly(pr.settings);
         // Without a usable threshold no answer would ever count as fast.
         if (validThresholdMs(pr.settings.thresholdMs) === 0) {
           pr.settings.thresholdMs = DEFAULT_THRESHOLD_MS;
@@ -1329,7 +1346,10 @@
         // cards, the existing multiplication cards stay untouched.
         pr.settings.modes = normalizeModes(pr.settings.modes);
         if (!isCardSet(pr.divCards)) pr.divCards = {};
-        pr.settings.addRanges = normalizeAddRanges(pr.settings.addRanges);
+        pr.settings.addSections = pr.settings.addSections === undefined
+          ? sectionsFromRanges(pr.settings.addRanges)
+          : normalizeAddSections(pr.settings.addSections);
+        delete pr.settings.addRanges;
         if (!pr.practice || typeof pr.practice !== 'object' || Array.isArray(pr.practice)) {
           pr.practice = newPractice();
         }
@@ -1386,11 +1406,11 @@
     return { version: STATE_VERSION, activeProfile: active, profiles: profiles };
   }
 
-  // Only the selected rows count: a card that is not being asked can neither
+  // Only the selected cards count: a card that is not being asked can neither
   // be open nor be finished, and a progress display counting cards nobody sees
   // would never reach zero.
   function openCount(profile) {
-    var keys = selectedCardKeys(profile.settings && profile.settings.rows), n = 0;
+    var keys = selectedCardKeys(profile.settings), n = 0;
     var modes = chosenCardModes(profile.settings);
     for (var m = 0; m < modes.length; m++) {
       var cards = cardsFor(profile, modes[m]);
@@ -1404,7 +1424,7 @@
 
   // The denominator of "n of m open": selected cards times chosen card modes.
   function openTotal(profile) {
-    return selectedCardKeys(profile.settings && profile.settings.rows).length *
+    return selectedCardKeys(profile.settings).length *
            chosenCardModes(profile.settings).length;
   }
 
@@ -1420,10 +1440,10 @@
   }
 
   // How many cards sit in which box — the index is the box number. Counts the
-  // selected rows only, for the same reason as openCount.
+  // selected cards only, for the same reason as openCount.
   function boxDistribution(profile) {
     var counts = [0, 0, 0, 0];
-    var keys = selectedCardKeys(profile.settings && profile.settings.rows);
+    var keys = selectedCardKeys(profile.settings);
     var modes = chosenCardModes(profile.settings);
     for (var m = 0; m < modes.length; m++) {
       var cards = cardsFor(profile, modes[m]);
@@ -1496,16 +1516,16 @@
   }
 
   // Always all 100 cards in a fixed order — a profile missing a card would
-  // otherwise tear a hole into the grid. The resting rows stay in the grid as
+  // otherwise tear a hole into the grid. The resting cards stay in the grid as
   // well, marked as unselected: their progress is parked, not lost, and that
   // is worth seeing.
   function cardViews(profile, now, lang, mode) {
-    var list = [], rows = normalizeRows(profile.settings && profile.settings.rows);
+    var list = [];
     for (var i = 0; i < ALL_CARD_KEYS.length; i++) {
       var key = ALL_CARD_KEYS[i];
       var ab = parseCardKey(key);
       list.push(cardView(cardsFor(profile, mode)[key] || newCard(), key, now, lang,
-                         cardSelected(ab.a, ab.b, rows), mode));
+                         cardSelected(ab.a, ab.b, profile.settings), mode));
     }
     return list;
   }
@@ -1536,15 +1556,17 @@
     normalizeRows: normalizeRows,
     cardSelected: cardSelected,
     selectedCardKeys: selectedCardKeys,
-    toggleRow: toggleRow,
+    hardOnly: hardOnly,
+    singleRows: singleRows,
+    singleAddSections: singleAddSections,
+    tapSelection: tapSelection,
     MODES: MODES,
     CARD_MODES: CARD_MODES,
     normalizeModes: normalizeModes,
     toggleMode: toggleMode,
-    ADD_RANGES: ADD_RANGES,
-    addRangeOf: addRangeOf,
-    normalizeAddRanges: normalizeAddRanges,
-    toggleAddRange: toggleAddRange,
+    ADD_SECTIONS: ADD_SECTIONS,
+    addSectionOf: addSectionOf,
+    normalizeAddSections: normalizeAddSections,
     pickAddition: pickAddition,
     countPractice: countPractice,
     practiceToday: practiceToday,

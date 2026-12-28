@@ -223,26 +223,35 @@ test('REFRESH_EVERY is 5', () => {
 
 
 test('cards outside the selected rows are never picked', () => {
-  const cards = cardsFrom({ '1x1': 0, '3x3': 0, '3x10': 0 });
-  for (const rng of [0, 0.3, 0.6, 0.99]) {
-    assert.strictEqual(pick(cards, { rows: [3], rng: () => rng }), '3x3');
+  const cards = cardsFrom({ '1x1': 0, '3x3': 0, '3x10': 0, '5x10': 0 });
+  const picked = [0, 0.3, 0.6, 0.99].map((rng) =>
+    pick(cards, { settings: { rows: [3] }, rng: () => rng }));
+  assert.deepStrictEqual(picked, ['3x3', '3x3', '3x10', '3x10']);
+});
+
+test('with the hard ones only an easy factor keeps a card out', () => {
+  const cards = cardsFrom({ '3x10': 0, '3x4': 0 });
+  dueRefresh(cards, '2x7', NOW - 1000);
+  for (const rng of [0, 0.99]) {
+    assert.strictEqual(pick(cards, { settings: { rows: ML.HARD_ROWS, rowsHard: true },
+                                     answered: 100, rng: () => rng }), '3x4');
   }
 });
 
 test('without a selection the whole pool is in play', () => {
   const cards = cardsFrom({ '1x1': 0 });
   assert.strictEqual(pick(cards), '1x1');
-  assert.strictEqual(pick(cards, { rows: undefined }), '1x1');
+  assert.strictEqual(pick(cards, { settings: undefined }), '1x1');
 });
 
 test('a due refresh outside the selected rows is not shown', () => {
   const cards = cardsFrom({ '3x3': 0 });
   dueRefresh(cards, '1x10', NOW - 1000);
-  assert.strictEqual(pick(cards, { rows: [3], answered: 100 }), '3x3');
+  assert.strictEqual(pick(cards, { settings: { rows: [3] }, answered: 100 }), '3x3');
 });
 
 test('all selected cards mastered means there is nothing left to ask', () => {
   const cards = cardsFrom({ '3x3': ML.BOX_MASTERED, '1x1': 0 });
   cards['3x3'].due = NOW + ML.DAY_MS;
-  assert.strictEqual(pick(cards, { rows: [3] }), null);
+  assert.strictEqual(pick(cards, { settings: { rows: [3] } }), null);
 });

@@ -305,29 +305,35 @@
     width: 100%;
   }
 
-  /* The row picker. Ten square switches in the same vessel language as the
-     card grid, so that a switched-off row reads like a card that is not being
-     asked. Two signals again, never colour alone: a selected row is drawn
-     with a solid border in the text colour, a resting one with a dashed
-     border and muted digits. At least 2.75rem so a child's finger hits it. */
-  #row-picker, #mode-picker, #range-picker { display: flex; flex-wrap: wrap; gap: .4rem; }
-  #menu #row-picker button {
-    width: 2.75rem; height: 2.75rem; padding: 0;
-    font-size: 1rem; font-variant-numeric: tabular-nums;
+  /* The pickers: tapping selects. A chosen button is filled with the text
+     colour and carries a ✓, so never colour alone; the others look like every
+     button of the menu — they can be chosen, they are not locked. The ✓ hangs
+     off aria-pressed, so look and meaning cannot drift apart, and it lies in
+     space that is always there, so no button moves when it appears. At least
+     2.75rem so a child's finger hits it. */
+  .picker { display: flex; flex-wrap: wrap; gap: .4rem; }
+  #row-picker { display: flex; flex-direction: column; gap: .4rem; }
+  #menu .picker button { position: relative; min-height: 2.75rem; padding: 0 1.5rem; }
+  #menu .picker button::before {
+    content: "✓"; content: "✓" / "";   /* aria-pressed already says it */
+    position: absolute; left: .45rem; top: 50%; transform: translateY(-50%);
+    font-size: .85rem; font-weight: 700; line-height: 1; visibility: hidden;
   }
-  /* Kinds of exercise and number ranges: the same switch, only as wide as its
-     words. */
-  #menu #mode-picker button, #menu #range-picker button { min-height: 2.75rem; padding: 0 1rem; }
-  #menu #row-picker button, #menu #mode-picker button, #menu #range-picker button {
-    color: var(--muted); border-style: dashed;
+  #menu .picker button[aria-pressed="true"] {
+    background: var(--fg); color: var(--bg); border-color: var(--fg);
   }
-  #menu #row-picker button[aria-pressed="true"],
-  #menu #mode-picker button[aria-pressed="true"],
-  #menu #range-picker button[aria-pressed="true"] {
-    color: var(--fg); border-color: var(--fg); border-style: solid;
+  #menu .picker button[aria-pressed="true"]::before { visibility: visible; }
+  /* The numbers are squares; next to "10" there is no room for the ✓, so it
+     sits in the corner above — with the digits a little lower in every state,
+     so that the two do not touch. */
+  #menu #row-numbers button {
+    width: 2.75rem; height: 2.75rem; padding: .4rem 0 0; font-variant-numeric: tabular-nums;
+  }
+  #menu #row-numbers button::before {
+    left: .25rem; top: .25rem; transform: none; font-size: .75rem;
   }
   #rows-count, #practice-today { font-size: .9rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-  #rows-note, #modes-note, #ranges-note { font-size: .9rem; color: var(--warn); }
+  #modes-note { font-size: .9rem; color: var(--warn); }
   #rows-hint { font-size: .9rem; color: var(--muted); line-height: 1.6; max-width: 46ch; }
 
   #box-legend {
@@ -375,9 +381,9 @@
     font-size: .78rem; cursor: pointer;
   }
   #menu .card-grid .card.selected { outline: 2px solid var(--fg); outline-offset: 1px; }
-  /* A card of a switched-off row: still there, its progress still visible, but
+  /* A card outside the selection: still there, its progress still visible, but
      visibly not in play. The vessel is emptied out — no grey body, only a
-     dashed outline, dashed like the switch that parked it. A dashed border
+     dashed outline. A dashed border
      alone was not enough: on the filled cell it was invisible at 1 px
      (measured in the browser, not guessed). */
   #menu .card-grid .card.resting {
@@ -424,7 +430,7 @@
   <h2 data-i18n="menu.settings"></h2>
   <div>
     <span class="label" aria-hidden="true" data-i18n="menu.modes"></span>
-    <div id="mode-picker" role="group" data-i18n-aria-label="menu.modes"></div>
+    <div id="mode-picker" class="picker" role="group" data-i18n-aria-label="menu.modes"></div>
   </div>
   <p id="modes-note" aria-live="polite" hidden></p>
   <div>
@@ -437,9 +443,8 @@
   <div id="add-settings">
     <div>
       <span class="label" aria-hidden="true" data-i18n="menu.ranges"></span>
-      <div id="range-picker" role="group" data-i18n-aria-label="menu.ranges"></div>
+      <div id="range-picker" class="picker" role="group" data-i18n-aria-label="menu.ranges"></div>
     </div>
-    <p id="ranges-note" aria-live="polite" hidden></p>
     <p id="practice-today"></p>
   </div>
 
@@ -451,13 +456,11 @@
   </div>
 
   <h2 data-i18n="menu.rows"></h2>
-  <div id="row-picker" role="group" data-i18n-aria-label="menu.rows"></div>
-  <div class="row">
-    <button id="rows-all" type="button" data-i18n="rows.all"></button>
-    <button id="rows-hard" type="button" data-i18n="rows.hard"></button>
+  <div id="row-picker" role="group" data-i18n-aria-label="menu.rows">
+    <div id="row-quick" class="picker"></div>
+    <div id="row-numbers" class="picker"></div>
   </div>
   <p id="rows-count"></p>
-  <p id="rows-note" hidden></p>
   <p id="rows-hint"></p>
 
   <h2 data-i18n="menu.progress"></h2>
@@ -551,13 +554,11 @@
     cardSettings: document.getElementById('card-settings'),
     addSettings: document.getElementById('add-settings'),
     rangePicker: document.getElementById('range-picker'),
-    rangesNote: document.getElementById('ranges-note'),
     practiceToday: document.getElementById('practice-today'),
     rowPicker: document.getElementById('row-picker'),
-    rowsAll: document.getElementById('rows-all'),
-    rowsHard: document.getElementById('rows-hard'),
+    rowQuick: document.getElementById('row-quick'),
+    rowNumbers: document.getElementById('row-numbers'),
     rowsCount: document.getElementById('rows-count'),
-    rowsNote: document.getElementById('rows-note'),
     rowsHint: document.getElementById('rows-hint'),
     menuClose: document.getElementById('menu-close'),
     stats: document.getElementById('stats'),
@@ -686,8 +687,6 @@
   // Those of them that have cards — the ones the menu can show progress for.
   function cardModes() { return ML.chosenCardModes(profile().settings); }
   function plusChosen() { return modes().indexOf('add') !== -1; }
-  // The number ranges of plus, healed the same way.
-  function addRanges() { return ML.normalizeAddRanges(profile().settings.addRanges); }
 
   // Today as the child's calendar has it. Not toISOString(): that is UTC, and the
   // counter would start over at the wrong hour.
@@ -893,9 +892,9 @@
 
   function nextQuestion() {
     var p = profile();
-    // In free practice this draws from the selected cards with equal weight. A
-    // switched-off row stays switched off there too — otherwise the rows a
-    // child deliberately parked would come back through the back door.
+    // In free practice this draws from the selected cards with equal weight.
+    // What is not selected stays out there too — otherwise it would come back
+    // through the back door.
     var drawn = ML.pickQuestion(p, {
       now: Date.now(),
       recent: session.recent,
@@ -2196,7 +2195,7 @@
     var timed = [];
     cardModes().forEach(function (mode) {
       var cards = ML.cardsFor(p, mode);
-      ML.selectedCardKeys(rows()).forEach(function (k) {
+      ML.selectedCardKeys(p.settings).forEach(function (k) {
         var c = cards[k];
         if (c && c.bestMs !== null && c.box < ML.BOX_MASTERED) {
           timed.push({ mode: mode, key: k, ms: c.bestMs });
@@ -2387,18 +2386,28 @@
     detail.classList.add('active');
   });
 
-  // The picker for the kinds of exercise, built like the row picker below.
-  function renderModes() {
-    var chosen = modes();
-    el.modePicker.innerHTML = '';
-    ML.MODES.forEach(function (mode) {
-      var button = document.createElement('button');
-      button.type = 'button';
-      button.textContent = t('mode.' + mode);
-      button.setAttribute('data-mode', mode);
-      button.setAttribute('aria-pressed', chosen.indexOf(mode) !== -1 ? 'true' : 'false');
-      el.modePicker.appendChild(button);
+  // Fills a picker. The buttons are built once and only updated afterwards:
+  // rebuilding them on every tap would throw away the keyboard focus. `text`
+  // and `name` turn a value into the visible label and, where that says too
+  // little, the spoken one.
+  function renderPicker(box, attr, values, chosen, text, name) {
+    values.forEach(function (value) {
+      var button = box.querySelector('[' + attr + '="' + value + '"]');
+      if (!button) {
+        button = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute(attr, value);
+        box.appendChild(button);
+      }
+      button.textContent = text(value);
+      if (name) button.setAttribute('aria-label', name(value));
+      button.setAttribute('aria-pressed', chosen.indexOf(value) !== -1 ? 'true' : 'false');
     });
+  }
+
+  function renderModes() {
+    renderPicker(el.modePicker, 'data-mode', ML.MODES, modes(),
+                 function (mode) { return t('mode.' + mode); });
     // What belongs to no chosen kind is not there at all.
     el.cardSettings.hidden = cardModes().length === 0;
     el.addSettings.hidden = !plusChosen();
@@ -2435,27 +2444,21 @@
     setModes(next);
   });
 
-  // The number ranges of plus and what was practised today.
+  // The sections of plus and what was practised today.
   function renderAddSettings() {
-    var chosen = addRanges();
-    el.rangePicker.innerHTML = '';
-    ML.ADD_RANGES.forEach(function (n) {
-      var button = document.createElement('button');
-      button.type = 'button';
-      button.textContent = t('range.' + n);
-      button.setAttribute('data-range', n);
-      button.setAttribute('aria-pressed', chosen.indexOf(n) !== -1 ? 'true' : 'false');
-      el.rangePicker.appendChild(button);
-    });
+    var single = ML.singleAddSections(profile().settings);
+    renderPicker(el.rangePicker, 'data-range', ['all'].concat(ML.ADD_SECTIONS),
+                 single.length === 0 ? ['all'] : single,
+                 function (n) { return t(n === 'all' ? 'rows.all' : 'range.' + n); });
     el.practiceToday.textContent = practiceText();
   }
 
-  // One way in for every change of the ranges. Like setModes it touches neither
-  // the counter nor the clock; closeMenu drops a question outside of them.
-  function setAddRanges(next) {
-    profile().settings.addRanges = ML.normalizeAddRanges(next);
+  // One way in for every change of the sections. Like setModes it touches
+  // neither the counter nor the clock; closeMenu drops a question outside of
+  // them.
+  function setAddSections(next) {
+    profile().settings.addSections = ML.normalizeAddSections(next);
     persist();
-    el.rangesNote.hidden = true;
     renderAddSettings();
     render();
   }
@@ -2463,44 +2466,35 @@
   el.rangePicker.addEventListener('click', function (ev) {
     var button = ev.target.closest('button[data-range]');
     if (!button) return;
-    var current = addRanges();
-    var next = ML.toggleAddRange(current, button.getAttribute('data-range'));
-    if (next.join() === current.join()) {
-      el.rangesNote.textContent = t('ranges.lastOne');
-      el.rangesNote.hidden = false;
-      return;
-    }
-    setAddRanges(next);
+    var value = button.getAttribute('data-range');
+    setAddSections(value === 'all' ? ML.ADD_SECTIONS
+      : ML.tapSelection(ML.singleAddSections(profile().settings), ML.ADD_SECTIONS, value));
   });
 
-  // The row picker. Rebuilt whole on every change: ten buttons cost nothing,
-  // and a single source for their state cannot drift apart from the setting.
+  // The row picker: "all" and "hard ones only", below them the ten numbers.
   function renderRows() {
-    var selected = rows();
-    el.rowPicker.innerHTML = '';
-    ML.ALL_ROWS.forEach(function (n) {
-      var button = document.createElement('button');
-      button.type = 'button';
-      button.textContent = n;
-      button.setAttribute('data-row', n);
-      button.setAttribute('aria-pressed', selected.indexOf(n) !== -1 ? 'true' : 'false');
-      button.setAttribute('aria-label', t('rows.rowLabel', { n: n }));
-      el.rowPicker.appendChild(button);
-    });
+    var settings = profile().settings;
+    var hard = ML.hardOnly(settings), single = ML.singleRows(settings);
+    renderPicker(el.rowQuick, 'data-row', ['all', 'hard'],
+                 hard ? ['hard'] : single.length === 0 ? ['all'] : [],
+                 function (which) { return t('rows.' + which); });
+    renderPicker(el.rowNumbers, 'data-row', ML.ALL_ROWS, single, String,
+                 function (n) { return t('rows.rowLabel', { n: n }); });
     el.rowsCount.textContent = t('rows.count', {
       n: ML.openTotal(profile()), total: ML.ALL_CARD_KEYS.length * cardModes().length
     });
-    el.rowsHint.textContent = t('rows.hint');
+    el.rowsHint.textContent = t(hard ? 'rows.hintHard' : 'rows.hint');
   }
 
   // One way in for every change of the selection. It touches no card and does
   // not start the clock: this happens with the menu open, where the clock is
   // stopped anyway, and closeMenu starts it again — exactly as after a
-  // language change.
-  function setRows(next) {
-    profile().settings.rows = next;
+  // language change. `hard` is the state "hard ones only".
+  function setRows(next, hard) {
+    var settings = profile().settings;
+    settings.rows = ML.normalizeRows(next);
+    settings.rowsHard = hard === true;
     persist();
-    el.rowsNote.hidden = true;
     renderRows();
     renderStats();
     renderBoxLegend();
@@ -2511,21 +2505,11 @@
   el.rowPicker.addEventListener('click', function (ev) {
     var button = ev.target.closest('button[data-row]');
     if (!button) return;
-    var n = parseInt(button.getAttribute('data-row'), 10);
-    var current = rows();
-    var next = ML.toggleRow(current, n);
-    if (current.indexOf(n) !== -1 && next.length === current.length) {
-      // The last remaining row was tapped: nothing changes, and saying so is
-      // better than a switch that silently refuses.
-      el.rowsNote.textContent = t('rows.lastOne');
-      el.rowsNote.hidden = false;
-      return;
-    }
-    setRows(next);
+    var value = button.getAttribute('data-row');
+    if (value === 'all') setRows(ML.ALL_ROWS);
+    else if (value === 'hard') setRows(ML.HARD_ROWS, true);
+    else setRows(ML.tapSelection(ML.singleRows(profile().settings), ML.ALL_ROWS, value));
   });
-
-  el.rowsAll.addEventListener('click', function () { setRows(ML.ALL_ROWS.slice()); });
-  el.rowsHard.addEventListener('click', function () { setRows(ML.HARD_ROWS.slice()); });
 
   function renderLanguageSelect() {
     el.language.innerHTML = '';
@@ -2558,9 +2542,7 @@
     renderModes();
     el.modesNote.hidden = true;
     renderAddSettings();
-    el.rangesNote.hidden = true;
     renderRows();
-    el.rowsNote.hidden = true;
     renderStats();
     renderBoxLegend();
     renderGrid();
@@ -2584,7 +2566,7 @@
 
   function closeMenu() {
     el.menu.hidden = true;
-    // A question whose row, range or kind was switched off in the menu must not
+    // A question that no longer fits the selection made in the menu must not
     // be asked any more. It is dropped ungraded — changing the selection never changes a
     // card. nextQuestion sets the clock, the reading and the microphone, so
     // nothing else happens here. A waiting acknowledgement keeps its question:
@@ -2725,7 +2707,7 @@
                    relabelQuestion: relabelQuestion,
                    renderLanguageSelect: renderLanguageSelect,
                    rows: rows, setRows: setRows, renderRows: renderRows,
-                   modes: modes, setModes: setModes, setAddRanges: setAddRanges,
+                   modes: modes, setModes: setModes, setAddSections: setAddSections,
                    renderMenu: renderMenu, openMenu: openMenu, closeMenu: closeMenu,
                    renderGrid: renderGrid, renderStats: renderStats,
                    renderTtsButton: renderTtsButton, speak: speak,
