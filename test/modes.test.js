@@ -83,38 +83,58 @@ test('recent questions are kept apart per mode', () => {
   assert.ok(r.some((q) => q.mode === 'div' && q.key === '6x7'));
   assert.ok(!r.some((q) => q.mode === 'mul' && q.key === '6x7'));
 });
-test('a task is selected by mode and by both card factors', () => {
-  const s = { modes: ['div'], rows: [6, 7] };
-  assert.strictEqual(ML.questionSelected(ML.task('div', '6x7', 'de'), s), true);
+test('a task is selected by mode and by one of its card factors', () => {
+  const s = { modes: ['div'], rows: [7] };
+  const div = (key) => ML.questionSelected(ML.task('div', key, 'de'), s);
+  assert.strictEqual(div('6x7'), true, '42 : 7, the divisor');
+  assert.strictEqual(div('7x6'), true, '42 : 6, the result');
+  assert.strictEqual(div('2x5'), false, '10 : 5');
   assert.strictEqual(ML.questionSelected(ML.task('mul', '6x7', 'de'), s), false);
-  // 42 : 7 has the dividend 42, which is not a row; the card factors decide
-  assert.strictEqual(ML.questionSelected(ML.task('div', '6x6', 'de'), s), true);
-  assert.strictEqual(ML.questionSelected(ML.task('div', '6x8', 'de'), s), false);
-  assert.strictEqual(ML.questionSelected(ML.task('div', '8x6', 'de'), s), false);
+  // The dividend does not count: 10 : 5 holds a ten, but no factor of ten.
+  assert.strictEqual(ML.questionSelected(ML.task('div', '2x5', 'de'),
+    { modes: ['div'], rows: [10] }), false);
+});
+test('the hard ones only reach every counter, the draw and the grid', () => {
+  const p = profile(['mul', 'div'], ML.HARD_ROWS.slice());
+  p.settings.rowsHard = true;
+  const hard = (key) => key.split('x').every((n) => ML.HARD_ROWS.includes(Number(n)));
+  assert.strictEqual(ML.openTotal(p), 72);
+  assert.strictEqual(ML.openCount(p), 72);
+  assert.deepStrictEqual(ML.boxDistribution(p), [72, 0, 0, 0]);
+  assert.ok(draw(p).every((q) => hard(q.key)));
+  assert.ok(ML.cardViews(p, NOW, 'de', 'div').every((v) => v.selected === hard(v.key)));
+  assert.strictEqual(ML.questionSelected(ML.task('mul', '7x2', 'de'), p.settings), false);
+  master(p.cards); master(p.divCards);
+  assert.ok(draw(p, { freeplay: true }).every((q) => q.fromFreePlay && hard(q.key)));
 });
 
-test('sums stay inside the chosen ranges and no summand is below one', () => {
-  for (const [ranges, lo, hi] of [[[20], 2, 20], [[100], 21, 100], [[20, 100], 2, 100]]) {
-    let min = Infinity, max = 0, small = 0;
-    for (let i = 0; i < 5000; i++) {
-      const t = ML.task('add', ML.pickAddition({ ranges, recent: [], rng: Math.random }), 'de');
+test('sums stay inside the chosen sections and no summand is below one', () => {
+  for (const [sections, lo, hi] of [[[10], 2, 10], [[20], 11, 20], [[100], 21, 100],
+                                    [[10, 20, 100], 2, 100]]) {
+    let min = Infinity, max = 0;
+    const seen = { 10: 0, 20: 0, 100: 0 };
+    for (let i = 0; i < 6000; i++) {
+      const t = ML.task('add', ML.pickAddition({ sections, recent: [], rng: Math.random }), 'de');
       assert.ok(t.a >= 1 && t.b >= 1);
       assert.strictEqual(t.expected, t.a + t.b);
       min = Math.min(min, t.expected); max = Math.max(max, t.expected);
-      if (t.expected <= 20) small++;
+      seen[t.expected <= 10 ? 10 : t.expected <= 20 ? 20 : 100]++;
     }
     assert.strictEqual(min, lo);
     assert.strictEqual(max, hi);
-    if (ranges.length === 2) assert.ok(small > 2000 && small < 3000, 'both ranges equally often');
+    for (const s of sections) {
+      const share = seen[s] / 6000 * sections.length;
+      assert.ok(share > 0.85 && share < 1.15, 'about equally often: ' + JSON.stringify(seen));
+    }
   }
 });
 test('a recent addition is not repeated', () => {
-  const rolls = [0, 0, 0, 0, 0.5, 0.5];      // range, sum, summand: 1+1, then another
-  const key = ML.pickAddition({ ranges: [20], recent: ['1+1'], rng: () => rolls.shift() });
+  const rolls = [0, 0, 0, 0, 0.5, 0.5];      // section, sum, summand: 1+1, then another
+  const key = ML.pickAddition({ sections: [10], recent: ['1+1'], rng: () => rolls.shift() });
   assert.notStrictEqual(key, '1+1');
 });
 test('a stuck rng still yields a question', () => {
-  assert.strictEqual(ML.pickAddition({ ranges: [20], recent: ['1+1'], rng: () => 0 }), '1+1');
+  assert.strictEqual(ML.pickAddition({ sections: [10], recent: ['1+1'], rng: () => 0 }), '1+1');
 });
 test('an addition task reads as a sum', () => {
   assert.deepStrictEqual(ML.task('add', '47+38', 'de'),
@@ -122,23 +142,22 @@ test('an addition task reads as a sum', () => {
       text: '47 + 38', spoken: '47 plus 38' });
   assert.strictEqual(ML.task('add', '47+38', 'en').spoken, '47 plus 38');
 });
-test('addition ranges heal to both and the last one stays on', () => {
+test('addition sections heal to all, sorted and without duplicates', () => {
   for (const v of [undefined, null, [], [1000], 'x', {}]) {
-    assert.deepStrictEqual(ML.normalizeAddRanges(v), [20, 100]);
+    assert.deepStrictEqual(ML.normalizeAddSections(v), [10, 20, 100]);
   }
-  assert.deepStrictEqual(ML.normalizeAddRanges([100, 20, 100]), [20, 100]);
-  assert.deepStrictEqual(ML.toggleAddRange([20, 100], 20), [100]);
-  assert.deepStrictEqual(ML.toggleAddRange([100], 100), [100]);
-  assert.deepStrictEqual(ML.toggleAddRange([100], 20), [20, 100]);
-  assert.strictEqual(ML.addRangeOf(20), 20);
-  assert.strictEqual(ML.addRangeOf(21), 100);
+  assert.deepStrictEqual(ML.normalizeAddSections([100, 10, 100]), [10, 100]);
+  assert.notStrictEqual(ML.normalizeAddSections(undefined), ML.ADD_SECTIONS);
+  assert.deepStrictEqual([2, 10, 11, 20, 21, 100].map(ML.addSectionOf),
+    [10, 10, 20, 20, 100, 100]);
 });
-test('an addition is selected by mode and by the range of its sum', () => {
-  const s = { modes: ['add'], addRanges: [20] };
+test('an addition is selected by mode and by the section of its sum', () => {
+  const s = { modes: ['add'], addSections: [20] };
   assert.strictEqual(ML.questionSelected(ML.task('add', '9+11', 'de'), s), true);
   assert.strictEqual(ML.questionSelected(ML.task('add', '9+12', 'de'), s), false);
+  assert.strictEqual(ML.questionSelected(ML.task('add', '5+5', 'de'), s), false);
   assert.strictEqual(ML.questionSelected(ML.task('add', '9+11', 'de'),
-    { modes: ['mul'], addRanges: [20] }), false);
+    { modes: ['mul'], addSections: [20] }), false);
 });
 test('three modes mix about equally', () => {
   const r = draw(profile(['mul', 'div', 'add']), {}, 3000);

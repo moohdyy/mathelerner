@@ -248,11 +248,11 @@ test('loadState keeps a valid row selection, sorted', () => {
 test('openCount counts only the cards of selected rows', () => {
   const p = ML.newProfile('Anna', NOW, 'de');
   p.settings.rows = [3, 7];
-  assert.strictEqual(ML.openCount(p), 4, '3x3, 3x7, 7x3, 7x7');
+  assert.strictEqual(ML.openCount(p), 36);
   p.cards['7x7'].box = ML.BOX_MASTERED;
-  assert.strictEqual(ML.openCount(p), 3);
+  assert.strictEqual(ML.openCount(p), 35);
   p.cards['1x1'].box = ML.BOX_MASTERED;
-  assert.strictEqual(ML.openCount(p), 3, 'a card outside the selection changes nothing');
+  assert.strictEqual(ML.openCount(p), 35, 'a card outside the selection changes nothing');
 });
 
 test('broken cards and a broken threshold heal without touching healthy cards', () => {
@@ -327,7 +327,7 @@ test('an array in place of a card set is not taken for one', () => {
   assert.deepStrictEqual(load(p).profiles, {}, 'like a profile without cards');
 });
 
-test('missing or broken practice and addition ranges heal without touching the cards', () => {
+test('missing or broken practice heals without touching the cards', () => {
   const load = (mutate) => {
     const p = ML.newProfile('Add', NOW);
     p.cards['7x8'].box = 2;
@@ -345,9 +345,63 @@ test('missing or broken practice and addition ranges heal without touching the c
   }
   const kept = { add: { day: '2026-12-28', answered: 7, correct: 5 } };
   assert.deepStrictEqual(load((q) => { q.practice = kept; }).practice, kept);
-  assert.deepStrictEqual(load((q) => { q.settings.addRanges = [1000]; }).settings.addRanges,
-    [20, 100]);
-  assert.deepStrictEqual(load((q) => { delete q.settings.addRanges; }).settings.addRanges,
-    [20, 100]);
-  assert.deepStrictEqual(load((q) => { q.settings.addRanges = [100]; }).settings.addRanges, [100]);
+});
+
+// What loadState makes of the settings an earlier version has written.
+function loadSettings(mutate) {
+  const p = ML.newProfile('Old', NOW);
+  p.cards['7x8'].box = 2;
+  p.divCards['6x7'].box = 1;
+  mutate(p.settings);
+  const loaded = ML.loadState(fakeStorage({ [ML.STORAGE_KEY]: JSON.stringify(
+    { version: 1, activeProfile: 'p1', profiles: { p1: p } }) })).profiles.p1;
+  assert.strictEqual(loaded.cards['7x8'].box, 2, 'no card progress is lost');
+  assert.strictEqual(loaded.divCards['6x7'].box, 1);
+  return loaded.settings;
+}
+
+test('a new profile starts with everything selected', () => {
+  const s = ML.newProfile('New', NOW).settings;
+  assert.strictEqual(s.rowsHard, false);
+  assert.deepStrictEqual(s.addSections, [10, 20, 100]);
+  assert.ok(!('addRanges' in s));
+});
+
+test('the old ranges of addition become sections', () => {
+  for (const [ranges, sections] of [
+    [[20], [10, 20]], [[100], [100]], [[20, 100], [10, 20, 100]],
+    [undefined, [10, 20, 100]], [[1000], [10, 20, 100]], ['x', [10, 20, 100]]
+  ]) {
+    const s = loadSettings((q) => { delete q.addSections; q.addRanges = ranges; });
+    assert.deepStrictEqual(s.addSections, sections, JSON.stringify(ranges));
+    assert.ok(!('addRanges' in s), 'the old field is gone');
+  }
+});
+
+test('stored sections win over left-over ranges, broken ones heal to all', () => {
+  const load = (v) => loadSettings((q) => { q.addSections = v; q.addRanges = [100]; });
+  assert.deepStrictEqual(load([20]).addSections, [20]);
+  assert.ok(!('addRanges' in load([20])));
+  for (const bad of [null, [], [30], 'x']) {
+    assert.deepStrictEqual(load(bad).addSections, [10, 20, 100], JSON.stringify(bad));
+  }
+});
+
+test('an old state with exactly the hard rows becomes the hard ones only', () => {
+  const old = (rows) => loadSettings((q) => { delete q.rowsHard; q.rows = rows; });
+  assert.strictEqual(old(ML.HARD_ROWS).rowsHard, true);
+  const most = old([2, 3, 4, 5, 6, 7, 8, 9]);
+  assert.strictEqual(most.rowsHard, false);
+  assert.deepStrictEqual(most.rows, [2, 3, 4, 5, 6, 7, 8, 9]);
+  assert.strictEqual(old('x').rowsHard, false);
+});
+
+test('a stored hard state is kept, one that does not fit its rows heals', () => {
+  const load = (rows, hard) => loadSettings((q) => { q.rows = rows; q.rowsHard = hard; });
+  assert.strictEqual(load(ML.HARD_ROWS, true).rowsHard, true);
+  assert.strictEqual(load(ML.HARD_ROWS, false).rowsHard, false);
+  assert.strictEqual(load(ML.HARD_ROWS, 'x').rowsHard, false);
+  const other = load([7], true);
+  assert.strictEqual(other.rowsHard, false);
+  assert.deepStrictEqual(other.rows, [7]);
 });

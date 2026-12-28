@@ -91,27 +91,29 @@ Boxen, keine Zeitschwelle, keine Frist. Nach einer falschen Antwort steht die
 Lösung da, bis „Weiter“ gedrückt wird. Gezählt wird nur der Tag — unten und im
 Menü steht „Plus heute: 24, davon 21 richtig“, am nächsten Tag beginnt es bei 0.
 
-Der **Zahlenraum für Plus** richtet sich nach dem Ergebnis: „bis 20“ heißt 2 bis
-20, „20 bis 100“ heißt 21 bis 100. Sind beide an, kommen beide etwa gleich oft
-dran; mindestens einer bleibt an. Die Zahlenreihen gelten für Plus nicht.
+Der **Zahlenraum für Plus** richtet sich nach dem Ergebnis: „bis 10“ heißt 2 bis
+10, „10 bis 20“ heißt 11 bis 20, „20 bis 100“ heißt 21 bis 100. Ausgewählt wird
+wie bei den Zahlenreihen; die gewählten kommen etwa gleich oft dran. Die
+Zahlenreihen gelten für Plus nicht.
 
 Sind in der Mischung alle Karten gemeistert, geht es mit Plus weiter; „Alles
 gemeistert“ erscheint nur ohne Plus.
 
 ## Zahlenreihen
 
-Unter „Zahlenreihen“ stehen zehn Schalter, einer je Zahl. **Abgefragt wird
-eine Aufgabe nur, wenn beide ihrer Zahlen ausgewählt sind.** Bei Mal sind
-das die beiden Faktoren: Wer die 1 und die 10 abschaltet, sieht keine
-Mal-Aufgabe mehr, in der eine 1 oder eine 10 vorkommt — aus 100 Aufgaben werden
-64. Bei Geteilt zählen der Teiler und das Ergebnis: `42 : 7` kommt nur dran, wenn
-6 und 7 ausgewählt sind; `10 : 5` bleibt auch ohne die 10, denn dort zählen 5 und
-2. „nur schwere“ lässt 3, 4, 6, 7, 8 und 9 stehen (je Übungsart 36 Aufgaben),
-„alle“ stellt alles wieder her. Mindestens eine Zahl bleibt immer ausgewählt.
+Anfangs ist „Alle“ an. **Antippen wählt aus:** Der erste Tipp auf eine Zahl wählt
+nur diese, weitere nehmen dazu, nochmal tippen entfernt. Ist nichts mehr oder
+alles einzeln gewählt, gilt wieder „Alle“. Gewähltes ist gefüllt und trägt ein ✓.
 
-Eine abgeschaltete Reihe ruht nur: ihre Karten behalten Box, beste Zeit und
+**Eine Aufgabe kommt dran, wenn eine ihrer Zahlen ausgewählt ist.** Die 7 allein
+ergibt je Übungsart 19 Aufgaben, 7 und 8 zusammen 36. Bei Mal zählen die beiden
+Faktoren, bei Geteilt der Teiler und das Ergebnis: Mit der 7 kommen `42 : 7` und
+`42 : 6` dran, `10 : 5` nicht. „nur schwere“ ist strenger: Dort müssen beide
+Zahlen aus 3, 4, 6, 7, 8 und 9 sein (je Übungsart 36 Aufgaben).
+
+Was nicht ausgewählt ist, ruht nur: die Karten behalten Box, beste Zeit und
 Trefferquote und stehen weiter im Raster, dort als leere gestrichelte Zellen.
-Wird sie wieder eingeschaltet, geht es dort weiter, wo es aufgehört hat. Auch
+Werden sie wieder ausgewählt, geht es dort weiter, wo es aufgehört hat. Auch
 Auffrischungen ruhender Karten kommen nicht dran, und der Fortschritt („noch
 n von m offen“) zählt nur die ausgewählten Aufgaben. Ein Wechsel der Auswahl
 wertet nie eine Karte; steht gerade eine Aufgabe auf dem Bildschirm, die
@@ -157,7 +159,7 @@ node --test test/*.test.js
 node test/browser/run.js
 ```
 
-Die 248 Tests der ersten Zeile decken ab: Zahlenparser in beiden Sprachen,
+Die 256 Tests der ersten Zeile decken ab: Zahlenparser in beiden Sprachen,
 Sprachpakete und Übersetzer, Scheduler, die zweistufige Zeitanzeige, Speicherschicht, der
 Anzeigezustand des Mikrofons, die Auswahl des gewerteten Werts aus einem
 Erkennungsergebnis, die Auswahl der Zahlenreihen und Übungsarten, die
@@ -172,6 +174,7 @@ und ein echtes Mikrofon.
 - Design: `docs/superpowers/specs/2026-09-07-einmaleins-trainer-design.md`
 - Design der Mehrsprachigkeit: `docs/superpowers/specs/2026-09-11-mehrsprachigkeit-design.md`
 - Design der Übungsarten: `docs/superpowers/specs/2026-12-28-division-addition-design.md`
+- Design der Auswahl: `docs/superpowers/specs/2026-12-28-auswahl-design.md`
 - Plan: `docs/superpowers/plans/2026-09-07-einmaleins-trainer.md`
 
 ## Was bewusst nicht gebaut wurde

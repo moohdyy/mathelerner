@@ -315,6 +315,10 @@ Ruling 27: Der gesamte Code ist Englisch, nur die sichtbaren Texte bleiben
 
 Ruling 28: Die Reihenauswahl filtert mit UND — eine Aufgabe wird nur gestellt,
     wenn beide Faktoren ausgewählt sind (Nutzerentscheidung vom 2026-09-13).
+    **Ersetzt am 2026-12-28** (Nutzerentscheidung) durch
+    `specs/2026-12-28-auswahl-design.md`: Antippen wählt aus, eine gewählte
+    Zahl genügt. Der Anlass hat sich gedreht — störend war das Abwählen. UND
+    gilt nur noch für „nur schwere“. Der Rest beschreibt den alten Stand.
   — Die Anforderung nannte zwei Wünsche in einem Satz: auswählen, welche
     Reihen abgefragt werden, und einfachere Reihen ausschließen können. Die
     beiden vertragen sich nicht vollständig. Mit ODER („eine Karte gehört zur

@@ -215,7 +215,7 @@ app.nextQuestion();
   const key = app.session.task.key, id = asked();
   const count = () => app.profile().divCards[key].seen;
   const before = count();
-  await tap(digit(app.session.expected));
+  for (const d of String(app.session.expected)) await tap(digit(d));
   check('division moves on by itself', count() === before + 1 && asked() !== id,
         before + ' → ' + count());
 }
@@ -237,8 +237,10 @@ app.nextQuestion();
 app.setModes(['mul']);
 app.setRows([7]);
 {
-  const kept = JSON.stringify(app.profile().cards['7x7']);
-  Object.assign(app.profile().cards['7x7'], { box: 3, due: Date.now() + 1e9 });
+  const kept = JSON.stringify(app.profile().cards);
+  for (const key of ML.selectedCardKeys(app.profile().settings)) {
+    Object.assign(app.profile().cards[key], { box: 3, due: Date.now() + 1e9 });
+  }
   app.nextQuestion();
   const shown = [];
   for (const [w, h] of [[360, 640], [667, 375]]) {
@@ -248,7 +250,7 @@ app.setRows([7]);
   await press('5');
   check('the completion screen hides trainer and pad, upright and sideways',
         !byId('done').hidden && !shown.includes(true) && answer() === '', shown);
-  app.profile().cards['7x7'] = JSON.parse(kept);
+  app.profile().cards = JSON.parse(kept);
   app.setRows(ML.ALL_ROWS.slice());
   app.openMenu();
   app.closeMenu();

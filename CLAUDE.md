@@ -9,7 +9,7 @@ Arbeiten am Code wichtig ist und sich nicht aus einer einzelnen Datei ergibt.
 ## Kommandos
 
 ```
-node --test test/*.test.js           # gesamte Suite (aktuell 255 Tests)
+node --test test/*.test.js           # gesamte Suite (aktuell 263 Tests)
 node --test test/parser.test.js      # eine einzelne Datei
 node test/browser/run.js             # die Browser-Prüfungen für index.html
 python3 -m http.server 8000          # zum Ausprobieren, dann http://localhost:8000/
@@ -49,7 +49,7 @@ hineingereicht — `opts.now`, `opts.rng`, das Storage-Objekt mit
 `getItem`/`setItem`. Die Sprache gehört in dieselbe Reihe: sie wird als
 Parameter hineingereicht, `logic.js` liest sie nie selbst aus einem Profil.
 Genau das macht Scheduler, Speicherschicht und Textbildung ohne Browser
-testbar, und genau daran hängen die 255 Tests.
+testbar, und genau daran hängen die 263 Tests.
 
 Die einzige erlaubte Ausnahme ist `typeof self !== 'undefined' ? self : this`
 in der UMD-Hülle. `logic.js` muss außerdem CommonJS-kompatibel bleiben — kein
@@ -313,15 +313,26 @@ sind mehrfach falsch umgesetzt worden:
   Dauermodus folgt es überhaupt nicht mehr. Mit der kurzen Frist schießt der
   Watchdog die laufende Äußerung ab, sobald jemand drei Sekunden überlegt —
   im Log als „watchdog: no end after result“ mitten in einer Antwort zu sehen.
-- **Eine Aufgabe wird nur gestellt, wenn *beide* Faktoren ausgewählt sind.**
-  `settings.rows` ist die Menge der Zahlen, die überhaupt vorkommen dürfen;
-  `ML.cardSelected` entscheidet mit UND, nicht mit ODER. Mit ODER wäre „die
-  10er abwählen" wirkungslos — 3×10 bliebe drin, weil die 3 ausgewählt ist,
-  und von 100 Aufgaben fielen ganze neun weg. Der Filter sitzt in `pickNext`
+- **Eine Aufgabe kommt dran, wenn *eine* ihrer beiden Zahlen gewählt ist —
+  außer bei „nur schwere“, dort müssen es beide sein.** Antippen heißt
+  auswählen: ein Tipp auf die 7 bringt die ganze 7er-Reihe, 19 Aufgaben. Bis
+  1.2.3 galt UND; damit ergab die 7 allein nur 7×7. Für „nur schwere“ bliebe
+  mit ODER aber 7×10 drin, deshalb ist es ein eigener Zustand
+  (`settings.rowsHard`) und nicht bloß die Auswahl 3, 4, 6, 7, 8, 9 — die gibt
+  es einzeln angetippt auch, dann gilt ODER.
+  Die Regel steht nur in `ML.cardSelected`. Sie und alles darüber
+  (`selectedCardKeys`, `pickNext`, `questionSelected`, die Zähler) bekommen die
+  **ganzen Einstellungen**, nie nur `rows`: sonst ginge „nur schwere“ unterwegs
+  verloren. Der Filter sitzt in `pickNext`
   selbst, damit ihn kein Aufrufer vergessen kann, und er gilt für Lernkarten
-  und Auffrischungen gleichermaßen: eine geparkte Reihe darf nicht durch den
+  und Auffrischungen gleichermaßen: eine geparkte Aufgabe darf nicht durch den
   Auffrischungsplan zurückkommen. Das freie Weiterüben zieht aus derselben
   Auswahl.
+- **„Alle“ ist die volle Liste, kein eigener Wert.** `rows` mit allen zehn und
+  `addSections` mit allen dreien heißen „Alle“; die einzelnen Knöpfe sind dann
+  aus. Welche an sind, sagen `ML.singleRows` und `ML.singleAddSections`, den
+  Tipp rechnet `ML.tapSelection` für beide. Die Übungsarten haben kein „Alle“
+  und behalten ihren Schalter `ML.toggleMode`.
 - **`task.id` ist eindeutig, `task.key` nicht.** Mal und Geteilt teilen sich die
   Kartenschlüssel: `7x7` ist zugleich 7 × 7 und 49 : 7. Was Aufgaben
   *vergleicht* — die Abschlüsse der Erkenner, das Log —, nimmt
@@ -363,30 +374,35 @@ sind mehrfach falsch umgesetzt worden:
   Knopf bleibt dort diesem Knopf überlassen, sonst löste es doppelt aus.
 - **Eine Auswahländerung wertet keine Karte und stellt die Uhr nicht.** Das gilt
   für Zahlenreihen (`setRows`), Übungsarten (`setModes`) und die Zahlenräume von
-  Plus (`setAddRanges`).
+  Plus (`setAddSections`).
   Dieselbe Regel wie beim Sprachwechsel: sie passiert im offenen Menü, wo die
   Uhr steht, und `closeMenu` startet sie. Die einzige Sonderbewegung liegt in
   `closeMenu`: gehört die wartende Aufgabe nicht mehr zur Auswahl, wird sie
   **ungewertet** verworfen und `nextQuestion` zieht eine neue — die stellt die
   Uhr ohnehin. Eine wartende Bestätigung (`awaitingAck`) behält ihre Aufgabe;
   dort schaut das Kind auf die Lösung einer bereits gegebenen Antwort.
-  Karten ruhender Reihen behalten Box, Zeiten und Trefferquote.
+  Ruhende Karten behalten Box, Zeiten und Trefferquote.
 - **`openCount`, `boxDistribution` und das freie Weiterüben rechnen über die
   Auswahl — Reihen und Übungsarten —, `cardViews` über alle 100 einer Übungsart.** Die Anzeige „noch n von m offen"
   erreichte sonst nie die Null, und im Raster verschwände der geparkte
   Fortschritt, den man gerade sehen will. `trainer.progress` und `stats.open`
   tragen deshalb `{total}` (aus `ML.openTotal`) statt einer festen 100.
 - **Ein kaputtes `settings.rows` heilt auf „alle Reihen", nicht auf „keine".**
-  `ML.normalizeRows` erzwingt das an jeder Eingangsstelle, und `ML.toggleRow`
-  lässt die letzte Reihe stehen. Eine leere Auswahl hieße: kein Kartenpool,
-  „alles geschafft" für ein Kind, das nichts gelernt hat.
+  `ML.normalizeRows` erzwingt das an jeder Eingangsstelle, und `ML.tapSelection`
+  macht aus der letzten abgewählten Zahl wieder „Alle“. Eine leere Auswahl
+  hieße: kein Kartenpool, „alles geschafft" für ein Kind, das nichts gelernt
+  hat.
 - **`STATE_VERSION` bleibt 1.** Ein Versionssprung lässt `loadState` alle
   Profile verwerfen — wochenlanger Fortschritt für ein neues Feld. Ein
   fehlendes `settings.lang` wird beim Lesen geheilt, nicht durch einen
   Versionssprung erzwungen, und es wird auf `de` geheilt: bestehende Stände
   stammen aus der einsprachigen Fassung, unabhängig davon, was der Browser
-  meldet. Für `settings.rows`, `settings.modes`,
-  `settings.addRanges`, `divCards` und `practice` gilt dasselbe.
+  meldet. Für `settings.rows`, `settings.rowsHard`, `settings.modes`,
+  `settings.addSections`, `divCards` und `practice` gilt dasselbe.
+- **`addSections` ist nicht `addRanges` unter neuem Namen.** Die 20 hieß dort
+  „2 bis 20“ und heißt jetzt „11 bis 20“. `loadState` übersetzt den alten Wert
+  einmal (20 wird 10 und 20) und entfernt das alte Feld. Unter dem alten Namen
+  wäre nicht zu erkennen, welche 20 gemeint ist.
 - **`refreshDue` wird gerechnet, nicht am Text erkannt.** Das Flag kommt aus
   `card.due` und `now`, der Text daraus — nicht umgekehrt. Ein Vergleich gegen
   „Auffrischung fällig" liefert in jeder anderen Sprache `false` und der
@@ -463,7 +479,11 @@ sind mehrfach falsch umgesetzt worden:
   `opacity: .5` — im Bildschirmfoto war der Unterschied zu den aktiven Zellen
   nicht zu erkennen. Sichtbar wurde es erst, als der graue Körper wegfiel
   (`background: transparent`): ein leerer Umriss neben einem gefüllten Gefäß.
-  Die Kopfzahlen der aktiven Reihen tragen zusätzlich `.on`.
+  Die Kopfzahlen der gewählten Zahlen tragen zusätzlich `.on`.
+- **Wer die Menüknöpfe mit `innerHTML` neu baut, verliert den Tastaturfokus.**
+  `renderPicker` baut sie einmal und ändert danach nur Text und
+  `aria-pressed`. Das ✓ kommt per CSS aus `aria-pressed` und liegt in immer
+  vorhandenem Platz, sonst rückten beim Antippen die Nachbarn.
 - **`#pad` ist ohne Touch `display: contents`.** Dann nimmt nur `#confirm` am
   Layout teil und sieht aus wie ein einzelner Knopf. Ein `:not(#confirm)` zählt in
   der Spezifität als ID und schlägt jede `.touch`-Regel — deshalb steht

@@ -245,16 +245,16 @@ app.setSttActive(false);
 byId('tts-toggle').click();
 app.setModes(['add']);
 
-/* ---- the number ranges ---- */
-app.setAddRanges([100]);
+/* ---- the number sections ---- */
+app.setAddSections([100]);
 app.nextQuestion();
 {
   const before = counted(), first = app.session.expected;
-  inMenu(() => app.setAddRanges([20]));
+  inMenu(() => app.setAddSections([10]));
   const second = app.session.expected, id = app.session.task.id;
-  inMenu(() => app.setAddRanges([20, 100]));
-  check('a range change drops only a question outside of it',
-        first > 20 && second <= 20 && app.session.task.id === id && counted() === before,
+  inMenu(() => app.setAddSections([10, 20]));
+  check('a section change drops only a question outside of it',
+        first > 20 && second <= 10 && app.session.task.id === id && counted() === before,
         first + ' → ' + second + ' → ' + app.session.expected + ', ' + counted());
 }
 
@@ -273,20 +273,16 @@ app.openMenu();
         byId('practice-today').textContent === app.t('practice.today', { n: 4, correct: 3 }),
         byId('practice-today').textContent);
 
-  const before = counted(), cards = snapshot(), hiddenAtFirst = byId('ranges-note').hidden;
-  rangeButton(20).click();
-  const one = app.profile().settings.addRanges.join();
-  rangeButton(100).click();
-  const noted = !byId('ranges-note').hidden
-             && byId('ranges-note').textContent === app.t('ranges.lastOne');
-  const kept = app.profile().settings.addRanges.join();
-  rangeButton(20).click();
-  check('the last range cannot be switched off',
-        hiddenAtFirst && one === '100' && kept === '100' && noted
-          && app.profile().settings.addRanges.join() === '20,100' && byId('ranges-note').hidden
-          && rangeButton(20).getAttribute('aria-pressed') === 'true',
-        one + ' → ' + kept + ': ' + byId('ranges-note').textContent);
-  check('a tap on a range changes neither counter nor card nor clock',
+  const before = counted(), cards = snapshot();
+  const taps = [];
+  rangeButton('all').click();
+  const chosen = () => app.profile().settings.addSections.join();
+  for (const n of [10, 100, 10, 100]) { rangeButton(n).click(); taps.push(chosen()); }
+  check('tapping the sections selects them, and the last one gone means all',
+        taps.join(' / ') === '10 / 10,100 / 100 / 10,20,100'
+          && rangeButton('all').getAttribute('aria-pressed') === 'true',
+        taps.join(' / '));
+  check('a tap on a section changes neither counter nor card nor clock',
         counted() === before && snapshot() === cards && !app.clockRunning(), counted());
 }
 app.closeMenu();

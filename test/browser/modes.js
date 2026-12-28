@@ -16,6 +16,22 @@ function chooseInMenu(modes) {
   app.setModes(modes);
   app.closeMenu();
 }
+// Masters every selected card of both modes, except the one given. Returns the
+// way back.
+function masterSelected(except) {
+  const kept = JSON.stringify([cards('mul'), cards('div')]);
+  for (const mode of ['mul', 'div']) {
+    for (const key of ML.selectedCardKeys(app.profile().settings)) {
+      if (key === except) continue;
+      Object.assign(cards(mode)[key], { box: ML.BOX_MASTERED, due: Date.now() + 1e9 });
+    }
+  }
+  return () => {
+    const [mul, div] = JSON.parse(kept);
+    Object.assign(cards('mul'), mul);
+    Object.assign(cards('div'), div);
+  };
+}
 const modeButton = (mode) => byId('mode-picker').querySelector(`button[data-mode="${mode}"]`);
 
 /* ---- a division question on screen and in the cards ---- */
@@ -76,6 +92,7 @@ app.nextQuestion();
 /* ---- both modes share the card key, a late result must not ---- */
 app.setModes(['mul']);
 app.setRows([7]);
+const restoreShared = masterSelected('7x7');      // so that both modes ask 7x7
 app.nextQuestion();
 app.setSttActive(true);
 await sleep(50);
@@ -92,6 +109,7 @@ await sleep(50);
         lines.slice(from).join(' / '));
 }
 app.setSttActive(false);
+restoreShared();
 app.setRows(ML.ALL_ROWS.slice());
 
 /* ---- a mistake that is still shown ---- */
@@ -113,15 +131,15 @@ app.nextQuestion();
 app.setModes(['mul']);
 app.setRows([7]);
 {
-  const parked = Object.assign({}, cards('mul')['7x7']);
-  Object.assign(cards('mul')['7x7'], { box: ML.BOX_MASTERED, due: Date.now() + 1e9 });
+  const restore = masterSelected();
+  Object.assign(cards('div')['7x7'], { box: 0, due: 0 });     // division has one left
   app.nextQuestion();
   const doneShown = !byId('done').hidden && app.session.task === null;
   chooseInMenu(['mul', 'div']);
   check('the done screen gives way when a mode is added',
         doneShown && byId('done').hidden && app.session.currentKey !== null,
         'done shown before=' + doneShown + ', question after=' + app.session.currentKey);
-  cards('mul')['7x7'] = parked;
+  restore();
 }
 app.setRows(ML.ALL_ROWS.slice());
 
@@ -238,10 +256,7 @@ app.closeMenu();
 /* ---- free practice across both modes ---- */
 app.setRows([7]);
 {
-  const kept = ['mul', 'div'].map((m) => Object.assign({}, cards(m)['7x7']));
-  for (const m of ['mul', 'div']) {
-    Object.assign(cards(m)['7x7'], { box: ML.BOX_MASTERED, due: Date.now() + 1e9 });
-  }
+  const restore = masterSelected();
   app.nextQuestion();
   const doneShown = !byId('done').hidden;
   byId('freeplay').click();
@@ -255,7 +270,7 @@ app.setRows([7]);
   check('free practice across both modes grades nothing',
         doneShown && seen.mul > 0 && seen.div > 0 && snapshot() === before,
         JSON.stringify(seen));
-  ['mul', 'div'].forEach((m, i) => { cards(m)['7x7'] = kept[i]; });
+  restore();
 }
 app.setRows(ML.ALL_ROWS.slice());
 

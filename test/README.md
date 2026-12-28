@@ -37,10 +37,6 @@ DOM-Schicht brauchen einen echten Browser. `run.js` startet headless Chrome
 `pad.js` (Nummernblock auf emulierten Touch-Geräten),
 `damaged.js` (beschädigter Stand) und `blocked.js` (gesperrter Speicher).
 
-Zwei Läufe gleichzeitig, etwa aus zwei Worktrees, brauchen eigene Ports:
-`HARNESS_PORT=8299 HARNESS_DEBUG_PORT=9422 node test/browser/run.js`. Sonst hängt
-sich der zweite an den Chrome des ersten.
-
 `window.__cdp` reicht einen DevTools-Befehl aus dem Szenario an `run.js` weiter.
 `pad.js` stellt damit das Gerät um und tippt mit echten Fingern und Tasten; ein
 künstliches Enter klickt nie einen Knopf. Am Ende stellt es das Gerät zurück.
