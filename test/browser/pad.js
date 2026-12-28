@@ -134,6 +134,9 @@ ask78();
   check('OK grades the wrong number, and the keys rest until "continue"',
         wrong && answer() === '54' && snapshot() === before && asked() === id,
         'wrong=' + wrong + ', "' + answer() + '"');
+  check('the solution on touch does not mention Enter',
+        byId('feedback').textContent === app.t('trainer.wrongTouch', { expected: 56 })
+        && !byId('feedback').textContent.includes('Enter'), byId('feedback').textContent);
   await tap(byId('confirm'));
   check('"continue" brings a new question with an empty field',
         !app.session.awaitingAck && asked() !== id && answer() === ''

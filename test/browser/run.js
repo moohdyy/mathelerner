@@ -167,7 +167,16 @@ function connect(url) {
       chrome.kill();
       await gone;
     }
-    fs.rmSync(profileDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    // Chrome's helper processes outlive it for a moment and still write: measured
+    // as ENOTEMPTY in spite of maxRetries. A profile that stays behind must not
+    // turn a green run into a hanging one, so this never throws.
+    for (let i = 0; i < 25; i++) {
+      try { fs.rmSync(profileDir, { recursive: true, force: true }); break; }
+      catch (e) {
+        if (i === 24) console.error('profile left behind: ' + profileDir + ' — ' + e.message);
+        else await sleep(200);
+      }
+    }
     // server.close() only stops NEW connections; it waits for the open ones,
     // and one of Chrome's keep-alive sockets survives chrome.kill() long
     // enough to hold the process for ever. Measured: after the run the only

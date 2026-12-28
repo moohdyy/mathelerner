@@ -1032,7 +1032,9 @@
   // The sentence that stands while the mistake is shown. Its own function
   // because a language change has to be able to rewrite it.
   function ackFeedbackText() {
-    return t(session.ackTimeUp ? 'trainer.wrongTimeUp' : 'trainer.wrong',
+    // On touch there is no Enter to point to, and the key itself says what it does.
+    return t((session.ackTimeUp ? 'trainer.wrongTimeUp' : 'trainer.wrong')
+             + (touch.matches ? 'Touch' : ''),
              { expected: session.expected });
   }
 
@@ -1179,6 +1181,7 @@
     document.body.classList.toggle('touch', touch.matches);
     el.answer.readOnly = touch.matches;
     el.answer.tabIndex = touch.matches ? -1 : 0;
+    if (session.awaitingAck) el.feedback.textContent = ackFeedbackText();
     if (touch.matches) el.answer.blur();
     else focusAnswer();
   }

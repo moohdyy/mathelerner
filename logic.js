@@ -13,7 +13,7 @@
      place it is written down; the menu reads it from here. Every commit that
      touches index.html or logic.js raises it exactly once — patch for fixes,
      minor for new behaviour. See CLAUDE.md. */
-  var VERSION = '1.4.0';
+  var VERSION = '1.4.1';
 
   /* ===================================================================
      Section 0 — languages
@@ -185,6 +185,8 @@
         'trainer.progress': 'noch {n} von {total} offen',
         'trainer.wrong': 'Richtig wäre {expected} — mit Enter oder dem Knopf weiter',
         'trainer.wrongTimeUp': 'Zeit ist um. Richtig wäre {expected} — mit Enter oder dem Knopf weiter',
+        'trainer.wrongTouch': 'Richtig wäre {expected}',
+        'trainer.wrongTimeUpTouch': 'Zeit ist um. Richtig wäre {expected}',
 
         'done.all': 'Alles gemeistert. Nichts steht zur Auffrischung an.',
         'done.freeplay': 'Trotzdem weiterüben',
@@ -324,6 +326,8 @@
         'trainer.progress': '{n} of {total} still open',
         'trainer.wrong': 'The answer is {expected} — press Enter or the button to continue',
         'trainer.wrongTimeUp': 'Time is up. The answer is {expected} — press Enter or the button to continue',
+        'trainer.wrongTouch': 'The answer is {expected}',
+        'trainer.wrongTimeUpTouch': 'Time is up. The answer is {expected}',
 
         'done.all': 'All mastered. Nothing is due for a refresher.',
         'done.freeplay': 'Keep practising anyway',
