@@ -14,6 +14,7 @@ const MOCKS = fs.readFileSync(path.join(__dirname, 'mocks.js'), 'utf8');
 const SCENARIOS = [
   { file: 'scenario.js' },
   { file: 'flow.js' },
+  { file: 'sound.js' },
   { file: 'modes.js' },
   { file: 'addition.js' },
   { file: 'subtraction.js' },

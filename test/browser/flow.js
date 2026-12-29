@@ -39,7 +39,7 @@ await sleep(50);
 probe.holdSpeech = true;
 app.nextQuestion();
 app.submitAnswer(app.session.expected, 500);       // typed while still being read
-await sleep(50);                                   // the cancelled one reports late
+await sleep(800);                                  // the cancelled one reports late, the ping is over
 check('a cancelled reading does not open the microphone into the next one',
       !app.stt.started && app.session.startedAt === 0,
       'listening=' + app.stt.started + ', startedAt=' + app.session.startedAt);

@@ -124,6 +124,12 @@ sind mehrfach falsch umgesetzt worden:
   diese Meldung das Mikrofon mitten in die eigene Sprachausgabe, und der
   Erkenner hörte die App statt das Kind. Hinter dem offenen Menü wird nicht
   vorgelesen; `session.unread` merkt es vor, `closeMenu` holt es nach.
+- **Die Töne nach einer Antwort gehören zum Vorlesen** (`playTone`, nur bei
+  `settings.tts` und `tts.unlocked`). `readQuestion` wartet auf `toneEndsAt`;
+  Uhr und Mikrofon starten wie immer erst nach dem Vorlesen. Ohne Ton muss
+  `speak` im selben Tick laufen, iOS verlangt dafür den Klick selbst. Ein
+  Erkennungsfehler bleibt stumm. Auf einem angehaltenen Audioausgang wird der
+  Ton ausgelassen statt eingeplant, sonst klänge er irgendwann ins offene Mikrofon.
 - **`stopListening` lässt den Erkenner los, bevor sie ihn abbricht.** Sonst
   wertet dessen `end` ein unfertiges Segment, auch hinter dem offenen Menü.
   Chrome verhindert das zufällig, weil es vorher `aborted` meldet.
@@ -554,7 +560,8 @@ headless Chrome mit `--remote-debugging-port` und steuert es aus Node über den
 eingebauten `WebSocket` (ab Node 21 global, also ohne Abhängigkeit) — die
 Vorgabe „keine Abhängigkeiten“ gilt auch für ihn. `mocks.js` stellt Erkenner,
 Pegel-Detektor und Vorlesen nach. Die Prüfungen gegen `window.__app` liegen in
-`scenario.js` (Spracheingabe), `flow.js` (Ablauf, Menü, Vorlesen), `selection.js`
+`scenario.js` (Spracheingabe), `flow.js` (Ablauf, Menü, Vorlesen), `sound.js`
+(Töne nach der Antwort), `selection.js`
 (Antippen der Auswahl), `modes.js` (Übungsarten wählen und mischen), `addition.js`
 (Plus), `subtraction.js` (Minus), `pad.js` (Nummernblock, mit emuliertem
 Touch-Gerät), `android.js` (ohne Pegel-Detektor), `damaged.js` und `blocked.js`

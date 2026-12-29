@@ -111,6 +111,32 @@
     return { connect: function () {} };
   };
   FakeCtx.prototype.close = function () {};
+  // The tones: every started oscillator is noted. audioState 'suspended' is an
+  // output the browser keeps shut, 'throws' an engine that fails altogether.
+  window.__probe.tones = [];
+  window.__probe.audioState = 'running';
+  function param() {
+    return { value: 0, setValueAtTime: function () {},
+             exponentialRampToValueAtTime: function () {} };
+  }
+  FakeCtx.prototype.currentTime = 0;
+  FakeCtx.prototype.destination = {};
+  Object.defineProperty(FakeCtx.prototype, 'state', {
+    get: function () {
+      return window.__probe.audioState === 'suspended' ? 'suspended' : 'running';
+    } });
+  FakeCtx.prototype.resume = function () { return Promise.resolve(); };
+  FakeCtx.prototype.createGain = function () {
+    return { gain: param(), connect: function () {} };
+  };
+  FakeCtx.prototype.createOscillator = function () {
+    if (window.__probe.audioState === 'throws') throw new Error('no audio');
+    var o = { type: '', frequency: param(), connect: function () {}, stop: function () {},
+              start: function () {
+                window.__probe.tones.push({ type: o.type, freq: o.frequency.value });
+              } };
+    return o;
+  };
   window.AudioContext = FakeCtx;
   window.webkitAudioContext = FakeCtx;
 

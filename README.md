@@ -43,7 +43,7 @@ Branch auswählen, Ordner `/ (root)`.
 
 | Element | Bedeutung |
 |---|---|
-| 🔊 | Aufgabe vorlesen |
+| 🔊 | Aufgabe vorlesen, dazu ein Ton nach jeder Antwort: Ping bei richtig, Buzzer bei falsch oder abgelaufener Zeit |
 | 🎤 | Antwort sprechen statt tippen |
 | ☰ | Profile, Übungsarten, Sprache, Zeitschwelle, Zahlenreihen, Fortschritt |
 | Enter oder der Knopf | Antwort abschicken, nach einem Fehler weiter |

@@ -1136,9 +1136,11 @@
 
     if (correct) {
       showFlash('ok');
+      playTone('ok');   // before nextQuestion: the reading waits for its end
       nextQuestion();
     } else {
       showFlash('bad');
+      playTone('bad');
       session.ackTimeUp = timeUp;
       el.feedback.textContent = ackFeedbackText();
       el.confirm.textContent = t('trainer.next');
@@ -1300,6 +1302,65 @@
     }
   }
 
+  /* ---------- Tones after an answer ---------- */
+
+  // For practising by ear, without looking at the screen: a ping for right, a
+  // buzzer for wrong. They belong to reading out and have no switch of their own.
+  // Per note: frequency, start, length (seconds), volume; `fade` lets it ring out
+  // like a bell instead of holding it.
+  var TONES = {
+    ok: { type: 'sine', fade: true,
+          notes: [[988, 0, 0.16, 0.35], [1319, 0.1, 0.4, 0.4]] },
+    bad: { type: 'triangle', fade: false,
+           notes: [[330, 0, 0.2, 0.45], [233, 0.2, 0.4, 0.45]] }
+  };
+  var TONE_LEAD_S = 0.02;    // start-up, so the attack is not cut off
+  var audioCtx = null;
+  var toneEndsAt = 0;        // readQuestion waits for this moment
+
+  // Browsers open the audio output only inside a user gesture; the click that
+  // switches reading out on is that gesture.
+  function unlockTones() {
+    try {
+      if (audioCtx === null) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state !== 'running') audioCtx.resume().catch(function () {});
+    } catch (e) { /* no Web Audio: everything else goes on without tones */ }
+  }
+
+  // A tone is never worth an error: grading and the next question follow it.
+  function playTone(kind) {
+    if (!profile().settings.tts || !tts.unlocked) return;
+    unlockTones();
+    // Scheduled on a halted output the tone would sound whenever that wakes up,
+    // possibly into the open microphone. Better to leave it out.
+    if (audioCtx === null || audioCtx.state !== 'running') return;
+    try {
+      var tone = TONES[kind];
+      var length = 0;
+      tone.notes.forEach(function (n) {
+        var osc = audioCtx.createOscillator();
+        var gain = audioCtx.createGain();
+        var from = audioCtx.currentTime + TONE_LEAD_S + n[1];
+        var to = from + n[2];
+        osc.type = tone.type;
+        osc.frequency.value = n[0];
+        // Ramps instead of jumps, otherwise every note clicks.
+        gain.gain.setValueAtTime(0.0001, from);
+        gain.gain.exponentialRampToValueAtTime(n[3], from + 0.008);
+        if (!tone.fade) gain.gain.setValueAtTime(n[3], to - 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.0001, to);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(from);
+        osc.stop(to);
+        length = Math.max(length, TONE_LEAD_S + n[1] + n[2]);
+      });
+      toneEndsAt = Date.now() + length * 1000;
+    } catch (e) { /* see above */ }
+  }
+
   // Numbers the readings. A cancelled one still reports its end, and it does so
   // late — by then the next question is already being read out. Going by the
   // question alone is not enough: that report would open the microphone into
@@ -1319,14 +1380,22 @@
     if (!el.menu.hidden) return;
     isReadingAloud = true;
     micUpdate();
-    speak(session.task.spoken, function () {
-      if (id !== readingId) return;
-      isReadingAloud = false;
-      session.unread = false;
-      session.startedAt = Date.now();
-      updateTimer();
-      startListening();
-    });
+    function start() {
+      if (id !== readingId) return;   // cancelled while the tone was sounding
+      speak(session.task.spoken, function () {
+        if (id !== readingId) return;
+        isReadingAloud = false;
+        session.unread = false;
+        session.startedAt = Date.now();
+        updateTimer();
+        startListening();
+      });
+    }
+    // The tone of the previous answer first. Without one it speaks in the same
+    // tick: iOS only accepts the first speech inside the click itself.
+    var wait = toneEndsAt - Date.now();
+    if (wait > 0) setTimeout(start, wait);
+    else start();
   }
 
   function cancelReading() {
@@ -1358,6 +1427,7 @@
 
   ttsButton.addEventListener('click', function () {
     if (!tts.supported) return;
+    unlockTones();
     var p = profile();
     if (p.settings.tts && !tts.unlocked) {
       // The setting was stored, only the gesture the browser demands was
