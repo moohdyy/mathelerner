@@ -221,8 +221,8 @@
     font-size: .9rem; color: var(--muted); font-variant-numeric: tabular-nums;
     text-align: center;
   }
-  /* With cards and plus together the line is too long for a phone. It then
-     breaks between the two parts, never inside one. */
+  /* With cards, plus and minus together the line is too long for a phone. It then
+     breaks between the parts, never inside one. */
   #progress span { white-space: nowrap; }
   #storage-warning {
     font-size: .9rem; color: var(--bad); text-align: center; max-width: 32ch;
@@ -426,6 +426,9 @@
   .touch #question.long { font-size: clamp(2rem, min(15vw, 9vh), 7rem); }
   .touch #answer { font-size: clamp(2rem, 6vh, 4rem); pointer-events: none; }
   .touch #mic-status { height: 3rem; }
+  /* Three parts (cards, plus, minus) can take three lines; smaller type keeps
+     the fullest state inside a 320×568 screen without dropping a part. */
+  .touch #progress { font-size: .7rem; line-height: 1.2; }
   /* Two lines are reserved, otherwise the keys would jump away under the finger
      as soon as the solution appears. */
   .touch #feedback { font-size: 1rem; line-height: 1.3; min-height: 2.6em; max-width: 36ch; }
@@ -956,7 +959,7 @@
     submitAnswer(null, elapsed, threshold, true);
   }
 
-  // One part for the cards, one for plus, each only when it is chosen.
+  // One part for the cards, one each for plus and minus, each only when it is chosen.
   function render() {
     var parts = [];
     if (cardModes().length > 0) {
@@ -1265,8 +1268,11 @@
   // Some engines stop the speech output without ever reporting onend or
   // onerror — for instance when the tab moves into the background. Without
   // this watchdog the clock would stay at 0 and every answer would count as a
-  // hit.
-  var SPEECH_TIMEOUT_MS = 5000;
+  // hit. It has to outlast the longest question read at the speaking rate:
+  // "977 minus 777" takes about five seconds, plus the engine's start-up. With
+  // 5 s the microphone opened while the app was still talking and graded its own
+  // voice; 10 s leaves room and still frees a stalled engine.
+  var SPEECH_TIMEOUT_MS = 10000;
 
   function speak(text, onEnd) {
     if (!tts.supported) { if (onEnd) onEnd(); return; }
@@ -1979,7 +1985,7 @@
       sttHeartbeat(rec, STT_ALIVE_TIMEOUT_MS, 'no sign of life');
       speechStarted();
       // Without the level detector nobody reports the end of speaking of a
-      // swallowed utterance, and on plus there is no deadline either. Every
+      // swallowed utterance, and on plus and minus there is no deadline either. Every
       // result rearms this.
       if (!voice.stream) armSettle();
     });

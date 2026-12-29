@@ -260,7 +260,7 @@ app.setRows([7]);
 }
 
 /* ---- everything fits, in the fullest state there is ---- */
-app.setModes(['mul', 'div', 'add']);
+app.setModes(['mul', 'div', 'add', 'sub']);
 for (const language of ML.LANGUAGE_ORDER) {
   app.profile().settings.lang = language;
   app.applyLanguage();
@@ -336,8 +336,13 @@ drawFixed([0, 0, 0.9999, 0.5]);
   check('the fourth digit of a result of 1000 grades at once as right',
         three && asked() !== task.id && app.profile().practice.add.correct === was + 1,
         'three=' + three + ', correct ' + was + ' → ' + app.profile().practice.add.correct);
-  await tap(digit(1)); await tap(digit(0)); await tap(digit(0)); await tap(digit(0)); await tap(digit(7));
-  check('a fifth digit is not accepted', answer() === '1000' || answer() === '', answer());
+  // An unanswered question whose result none of the typed prefixes matches.
+  drawFixed([0, 0, 0.9999, 0.5]);
+  const open = app.session.task.id, sofar = app.profile().practice.add.answered;
+  for (const d of [1, 2, 3, 4, 5]) await tap(digit(d));
+  check('a fifth digit is not accepted: exactly four remain, nothing is graded',
+        answer() === '1234' && asked() === open && app.profile().practice.add.answered === sofar,
+        answer());
 }
 
 /* ---- a long question stays on one line ---- */

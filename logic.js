@@ -13,7 +13,7 @@
      place it is written down; the menu reads it from here. Every commit that
      touches index.html or logic.js raises it exactly once — patch for fixes,
      minor for new behaviour. See CLAUDE.md. */
-  var VERSION = '1.6.0';
+  var VERSION = '1.6.1';
 
   /* ===================================================================
      Section 0 — languages
@@ -495,12 +495,14 @@
     var matches = [];
 
     // Digit runs and letter runs in text order; everything else separates.
-    // A digit run may carry the pack's group separator, but only between one
-    // to three digits and exactly three: "1.000" is 1000 in German, "1.0000"
-    // and "1,000" are not.
+    // Only 1000 carries the pack's group separator ("1.000" in German, "1,000"
+    // in English), and only as exactly that. Any wider grouping would swallow a
+    // factor or a summand into the next number: "10 mal 10.100" is 10, 10 and
+    // 100, not 10100. The greedy \d+ takes the digits before a separator, so
+    // "11.000" never matches as 1000.
     var sep = loc.decimal === ',' ? '\\.' : ',';
     var raw = String(text).match(new RegExp(
-      '\\d{1,3}(?:' + sep + '\\d{3})+(?!\\d)|\\d+|\\p{L}+', 'gu')) || [];
+      '1' + sep + '000(?!\\d)|\\d+|\\p{L}+', 'gu')) || [];
     var table = numberWords(loc);
     var fillers = loc.fillerWords || [];
     // null marks a digit token's slot so joining cannot span it.

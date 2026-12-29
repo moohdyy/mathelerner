@@ -48,6 +48,19 @@ await sleep(50);
 check('the microphone opens once the question has been read',
       app.stt.started && app.session.startedAt > 0, 'listening=' + app.stt.started);
 
+/* ---- a long reading is not cut off ---- */
+// "977 minus 777" takes about five seconds at the speaking rate; the watchdog
+// for an engine that never reports its end has to wait longer than that.
+app.nextQuestion();
+await sleep(5600);
+check('past 5.5 s of speech the microphone is still shut and the clock stands',
+      !app.stt.started && app.session.startedAt === 0,
+      'listening=' + app.stt.started + ', startedAt=' + app.session.startedAt);
+probe._finishSpeech();
+await sleep(50);
+check('and it opens when the long speech ends',
+      app.stt.started && app.session.startedAt > 0, 'listening=' + app.stt.started);
+
 /* ---- the menu during a reading ---- */
 app.nextQuestion();
 app.openMenu();

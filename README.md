@@ -105,7 +105,7 @@ bis 100**: 10, 20 und 100 sind an, „Alle“ und 1000 aus — wer bis 1000 übe
 tippt auf „100 bis 1000“ (alle vier gewählt heißt „Alle“). Bestehende Profile
 bekommen die 1000 nicht von selbst. Bei Spracheingabe versteht der Trainer auch
 „tausend“ und „eintausend“ (englisch „one thousand“), die Schreibweise „1.000“
-beziehungsweise „1,000“ und „a hundred and five“ als 105; am Nummernblock und mit
+beziehungsweise „1,000“ (nur für die 1000) und „a hundred and five“ als 105; am Nummernblock und mit
 der Tastatur lassen sich vier Ziffern eingeben. Die Zahlenreihen gelten für Plus und Minus nicht.
 
 Sind in der Mischung alle Karten gemeistert, geht es mit Plus und Minus weiter;
@@ -171,7 +171,7 @@ node --test test/*.test.js
 node test/browser/run.js
 ```
 
-Die 279 Tests der ersten Zeile decken ab: Zahlenparser in beiden Sprachen,
+Die 280 Tests der ersten Zeile decken ab: Zahlenparser in beiden Sprachen,
 Sprachpakete und Übersetzer, Scheduler, die zweistufige Zeitanzeige, Speicherschicht, der
 Anzeigezustand des Mikrofons, die Auswahl des gewerteten Werts aus einem
 Erkennungsergebnis, die Auswahl der Zahlenreihen und Übungsarten, die

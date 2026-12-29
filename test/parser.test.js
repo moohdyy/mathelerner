@@ -208,9 +208,24 @@ test('a thousand is understood in words and with a group separator', () => {
   assert.deepStrictEqual(ML.parseNumbers('two hundred and five', 'en'), [205]);
 });
 
+test('only 1000 is grouped, any other digits stay separate numbers', () => {
+  assert.deepStrictEqual(ML.parseNumbers('10 mal 10.100', 'de'), [10, 10, 100]);
+  assert.deepStrictEqual(ML.parseNumbers('10 times 10,100', 'en'), [10, 10, 100]);
+  assert.deepStrictEqual(ML.parseNumbers('500 + 300,800', 'en'), [500, 300, 800]);
+  assert.deepStrictEqual(ML.parseNumbers('11.000', 'de'), [11, 0]);
+  assert.deepStrictEqual(ML.parseNumbers('21.000', 'de'), [21, 0]);
+  assert.deepStrictEqual(ML.parseNumbers('11,000', 'en'), [11, 0]);
+  assert.deepStrictEqual(ML.parseNumbers('1.000', 'de'), [1000]);
+  assert.deepStrictEqual(ML.parseNumbers('1,000 minus 246', 'en'), [1000, 246]);
+  const pick = (text, lang, expected, operands) => ML.chooseSpokenAnswer(
+    [{ final: true, alternatives: [text] }], { expected, lang, operands });
+  assert.strictEqual(pick('10 mal 10.100', 'de', 100, [10, 10]).value, 100);
+  assert.strictEqual(pick('10 times 10,100', 'en', 100, [10, 10]).value, 100);
+});
+
 test('the group separator follows the language and needs exactly three digits', () => {
   assert.deepStrictEqual(ML.parseNumbers('1.0000', 'de'), [1, 0]);
-  assert.deepStrictEqual(ML.parseNumbers('12.345', 'de'), [12345]);
+  assert.deepStrictEqual(ML.parseNumbers('12.345', 'de'), [12, 345]);
   assert.deepStrictEqual(ML.parseNumbers('1,000', 'de'), [1, 0]);
   assert.deepStrictEqual(ML.parseNumbers('1.000', 'en'), [1, 0]);
   assert.deepStrictEqual(ML.parseNumbers('12, 345', 'en'), [12, 345]);

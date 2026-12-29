@@ -9,7 +9,7 @@ Arbeiten am Code wichtig ist und sich nicht aus einer einzelnen Datei ergibt.
 ## Kommandos
 
 ```
-node --test test/*.test.js           # gesamte Suite (aktuell 279 Tests)
+node --test test/*.test.js           # gesamte Suite (aktuell 280 Tests)
 node --test test/parser.test.js      # eine einzelne Datei
 node test/browser/run.js             # die Browser-Prüfungen für index.html
 python3 -m http.server 8000          # zum Ausprobieren, dann http://localhost:8000/
@@ -49,7 +49,7 @@ hineingereicht — `opts.now`, `opts.rng`, das Storage-Objekt mit
 `getItem`/`setItem`. Die Sprache gehört in dieselbe Reihe: sie wird als
 Parameter hineingereicht, `logic.js` liest sie nie selbst aus einem Profil.
 Genau das macht Scheduler, Speicherschicht und Textbildung ohne Browser
-testbar, und genau daran hängen die 279 Tests.
+testbar, und genau daran hängen die 280 Tests.
 
 Die einzige erlaubte Ausnahme ist `typeof self !== 'undefined' ? self : this`
 in der UMD-Hülle. `logic.js` muss außerdem CommonJS-kompatibel bleiben — kein
@@ -341,7 +341,8 @@ sind mehrfach falsch umgesetzt worden:
   „Alle“:** `ML.DEFAULT_ADD_SECTIONS` = 10, 20, 100, und dahin heilen
   `normalizeAddSections`, `sectionsFromRanges` und ein neues Profil. Wer die
   Heilung auf `ADD_SECTIONS` stellt, gibt bestehenden Profilen die 1000
-  ungefragt. Die Auswahl 10, 20, 100 ist deshalb drei einzelne Knöpfe, nicht „Alle“. Welche an sind, sagen `ML.singleRows` und `ML.singleAddSections`, den
+  ungefragt. Die Auswahl 10, 20, 100 ist deshalb drei einzelne Knöpfe, nicht
+  „Alle“. Welche an sind, sagen `ML.singleRows` und `ML.singleAddSections`, den
   Tipp rechnet `ML.tapSelection` für beide. Die Übungsarten haben kein „Alle“
   und behalten ihren Schalter `ML.toggleMode`.
 - **`task.id` ist eindeutig, `task.key` nicht.** Mal und Geteilt teilen sich die
@@ -416,14 +417,20 @@ sind mehrfach falsch umgesetzt worden:
   stammen aus der einsprachigen Fassung, unabhängig davon, was der Browser
   meldet. Für `settings.rows`, `settings.rowsHard`, `settings.modes`,
   `settings.addSections`, `divCards` und `practice` gilt dasselbe.
-- **Tausendertrennung im Parser folgt dem Sprachpaket.** Ist `decimal` `,`, ist
-  das Gruppenzeichen `.` („1.000“), sonst `,` („1,000“). Gruppiert wird nur
-  zwischen einer bis drei Ziffern und genau drei weiteren, die keine vierte
-  Ziffer nach sich ziehen; „1.0000“, „12, 345“ und das Zeichen der anderen
+- **Im Parser trägt nur die 1000 ein Gruppenzeichen.** Es folgt dem
+  Sprachpaket: ist `decimal` `,`, ist es `.` („1.000“), sonst `,` („1,000“).
+  Erkannt wird allein die Folge `1` + Zeichen + `000` ohne weitere Ziffer
+  danach; „11.000“ und „21.000“ sind 11 beziehungsweise 21 und eine 0, denn das
+  gierige `\d+` nimmt die Ziffern davor. Jede weitere Gruppierung wäre ein
+  Fehler: „10 mal 10.100“ würde 10100 und eine richtige Antwort 100 würde die
+  Karte auf Box 0 werfen. „1.0000“, „12, 345“ und das Zeichen der anderen
   Sprache bleiben getrennte Zahlen. Die Wörter „tausend“/„eintausend“ und
   „one thousand“ kommen aus `spell(1000)` und `extraWords`/`extraForms`; das
   englische „a“ steht dabei nur in diesen Formen („a hundred and five“), nie
   allein in den Zahlwörtern.
+- **`SPEECH_TIMEOUT_MS` (10 s) muss länger sein als die längste vorgelesene
+  Aufgabe.** „977 minus 777“ dauert um die 5 s; bei 5 s öffnete das Mikrofon
+  mitten in der eigenen Sprachausgabe und wertete die App statt des Kindes.
 - **Lange Aufgaben haben eine eigene Schriftgröße.** `showQuestion()` setzt
   `#question.long` ab neun Zeichen („467 + 385“, „1000 − 246“); kurze behalten
   ihre Größe. Das Maß ist gemessen (`pad.js`: 320 px, Touch hoch und quer,
@@ -547,10 +554,11 @@ headless Chrome mit `--remote-debugging-port` und steuert es aus Node über den
 eingebauten `WebSocket` (ab Node 21 global, also ohne Abhängigkeit) — die
 Vorgabe „keine Abhängigkeiten“ gilt auch für ihn. `mocks.js` stellt Erkenner,
 Pegel-Detektor und Vorlesen nach. Die Prüfungen gegen `window.__app` liegen in
-`scenario.js` (Spracheingabe), `flow.js` (Ablauf, Menü, Vorlesen), `modes.js`
-(Übungsarten wählen und mischen), `addition.js` (Plus), `subtraction.js` (Minus), `pad.js` (Nummernblock,
-mit emuliertem Touch-Gerät), `android.js` (ohne Pegel-Detektor), `damaged.js` und `blocked.js` (kaputter und
-gesperrter Speicher); jede Datei bekommt eine frische Seite. Berichte über UI-Verhalten sind ohne solche Messung nicht
+`scenario.js` (Spracheingabe), `flow.js` (Ablauf, Menü, Vorlesen), `selection.js`
+(Antippen der Auswahl), `modes.js` (Übungsarten wählen und mischen), `addition.js`
+(Plus), `subtraction.js` (Minus), `pad.js` (Nummernblock, mit emuliertem
+Touch-Gerät), `android.js` (ohne Pegel-Detektor), `damaged.js` und `blocked.js`
+(kaputter und gesperrter Speicher); jede Datei bekommt eine frische Seite. Berichte über UI-Verhalten sind ohne solche Messung nicht
 belastbar — mehrfach sahen Fixes im Code korrekt aus und wirkten trotzdem
 nicht.
 

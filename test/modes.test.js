@@ -142,7 +142,7 @@ test('an addition task reads as a sum', () => {
       text: '47 + 38', spoken: '47 plus 38' });
   assert.strictEqual(ML.task('add', '47+38', 'en').spoken, '47 plus 38');
 });
-test('addition sections heal to all, sorted and without duplicates', () => {
+test('addition sections heal to the default, sorted and without duplicates', () => {
   for (const v of [undefined, null, [], [500], 'x', {}]) {
     assert.deepStrictEqual(ML.normalizeAddSections(v), [10, 20, 100]);
   }
