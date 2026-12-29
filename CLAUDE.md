@@ -9,7 +9,7 @@ Arbeiten am Code wichtig ist und sich nicht aus einer einzelnen Datei ergibt.
 ## Kommandos
 
 ```
-node --test test/*.test.js           # gesamte Suite (aktuell 263 Tests)
+node --test test/*.test.js           # gesamte Suite (aktuell 264 Tests)
 node --test test/parser.test.js      # eine einzelne Datei
 node test/browser/run.js             # die Browser-Prüfungen für index.html
 python3 -m http.server 8000          # zum Ausprobieren, dann http://localhost:8000/
@@ -49,7 +49,7 @@ hineingereicht — `opts.now`, `opts.rng`, das Storage-Objekt mit
 `getItem`/`setItem`. Die Sprache gehört in dieselbe Reihe: sie wird als
 Parameter hineingereicht, `logic.js` liest sie nie selbst aus einem Profil.
 Genau das macht Scheduler, Speicherschicht und Textbildung ohne Browser
-testbar, und genau daran hängen die 263 Tests.
+testbar, und genau daran hängen die 264 Tests.
 
 Die einzige erlaubte Ausnahme ist `typeof self !== 'undefined' ? self : this`
 in der UMD-Hülle. `logic.js` muss außerdem CommonJS-kompatibel bleiben — kein
@@ -207,6 +207,13 @@ sind mehrfach falsch umgesetzt worden:
   **falsch**, obwohl es richtig geantwortet hat. Deshalb setzt auch
   `stt.onVoiceStart` aus dem Pegel-Detektor das Flag. Erkennen lässt sich die
   Äußerung damit nicht — aber die Karte bleibt heil und das Kind wird gefragt.
+- **Auf Android läuft kein Pegel-Detektor** (`ML.exclusiveMicrophone`). Dort
+  bekommt nur einer das Mikrofon. Gemessen am Handy: mit zweitem Strom meldete
+  der Erkenner `audiostart` und danach nichts, kein `soundstart`, kein `result`,
+  kein `error`; ohne ihn kam jedes Wort an. Der Preis: die Zeit läuft bis zum
+  ersten Ergebnis statt bis zum Sprechschluss. Und weil dort niemand das
+  Sprechende meldet, bewaffnet schon `speechstart` die Nachfrist; ohne das bliebe
+  eine verschluckte Antwort bei Plus unbemerkt.
 - **Die Sprache des Erkenners gehört ins Log.** `start requested (de-DE)`.
   Ohne sie ist ein Erkenner, der in der falschen Sprache zuhört, unsichtbar:
   im Log steht dann „Familiarizes“ für „fünfunddreißig“ und nichts sagt,
@@ -519,7 +526,7 @@ Vorgabe „keine Abhängigkeiten“ gilt auch für ihn. `mocks.js` stellt Erkenn
 Pegel-Detektor und Vorlesen nach. Die Prüfungen gegen `window.__app` liegen in
 `scenario.js` (Spracheingabe), `flow.js` (Ablauf, Menü, Vorlesen), `modes.js`
 (Übungsarten wählen und mischen), `addition.js` (Plus), `pad.js` (Nummernblock,
-mit emuliertem Touch-Gerät), `damaged.js` und `blocked.js` (kaputter und
+mit emuliertem Touch-Gerät), `android.js` (ohne Pegel-Detektor), `damaged.js` und `blocked.js` (kaputter und
 gesperrter Speicher); jede Datei bekommt eine frische Seite. Berichte über UI-Verhalten sind ohne solche Messung nicht
 belastbar — mehrfach sahen Fixes im Code korrekt aus und wirkten trotzdem
 nicht.

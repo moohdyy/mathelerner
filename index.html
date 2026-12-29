@@ -1954,6 +1954,10 @@
     rec.addEventListener('speechstart', function () {
       sttHeartbeat(rec, STT_ALIVE_TIMEOUT_MS, 'no sign of life');
       speechStarted();
+      // Without the level detector nobody reports the end of speaking of a
+      // swallowed utterance, and on plus there is no deadline either. Every
+      // result rearms this.
+      if (!voice.stream) armSettle();
     });
 
     rec.addEventListener('speechend', function () {
@@ -2161,6 +2165,8 @@
   function voiceStart() {
     if (voice.stream || !navigator.mediaDevices
         || !navigator.mediaDevices.getUserMedia) return;
+    // There the second stream would leave the recogniser deaf.
+    if (ML.exclusiveMicrophone(navigator.userAgent, touch.matches)) return;
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {

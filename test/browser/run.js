@@ -18,6 +18,9 @@ const SCENARIOS = [
   { file: 'addition.js' },
   { file: 'selection.js' },
   { file: 'pad.js' },
+  { file: 'android.js', before: `
+      Object.defineProperty(navigator, 'userAgent', { value:
+        'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/152.0.0.0 Mobile' });` },
   { file: 'damaged.js', before: `
       localStorage.setItem('mathelerner.v1', JSON.stringify({
         version: 1, activeProfile: 'p1', profiles: { p1: {

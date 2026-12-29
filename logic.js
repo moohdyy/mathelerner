@@ -13,7 +13,7 @@
      place it is written down; the menu reads it from here. Every commit that
      touches index.html or logic.js raises it exactly once — patch for fixes,
      minor for new behaviour. See CLAUDE.md. */
-  var VERSION = '1.4.1';
+  var VERSION = '1.4.2';
 
   /* ===================================================================
      Section 0 — languages
@@ -1179,6 +1179,15 @@
   var VOICE_OFF = 0.010;     // hysteresis: below this the silence begins
   var VOICE_HANG_MS = 400;   // this much silence, then the utterance is over
 
+  // Android gives the microphone to one listener only. Measured on a phone:
+  // with the level detector running the recogniser started and then heard
+  // nothing at all, without any error; without it every word arrived. In the
+  // desktop view Chrome on Android poses as Linux — only `touch` tells.
+  function exclusiveMicrophone(userAgent, touch) {
+    var ua = String(userAgent || '');
+    return /Android/i.test(ua) || (touch === true && /Linux/i.test(ua));
+  }
+
   function newVoiceState() {
     return { speaking: false, startedAt: 0, quietSince: 0 };
   }
@@ -1636,6 +1645,7 @@
     VOICE_OFF: VOICE_OFF,
     VOICE_HANG_MS: VOICE_HANG_MS,
     newVoiceState: newVoiceState,
+    exclusiveMicrophone: exclusiveMicrophone,
     voiceStep: voiceStep,
     STORAGE_KEY: STORAGE_KEY,
     DEFAULT_SETTINGS: DEFAULT_SETTINGS,

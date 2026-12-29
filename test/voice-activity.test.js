@@ -93,3 +93,16 @@ test('the step does not modify the state handed in', () => {
   ML.voiceStep(before, LOUD, 100);
   assert.strictEqual(before.speaking, false);
 });
+
+test('Android gives the microphone to one listener only', () => {
+  const android = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Mobile Safari/537.36';
+  const linux = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36';
+  const windows = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36';
+  assert.strictEqual(ML.exclusiveMicrophone(android, true), true);
+  assert.strictEqual(ML.exclusiveMicrophone(android, false), true);
+  // The desktop view on Android poses as Linux; only the touch screen tells.
+  assert.strictEqual(ML.exclusiveMicrophone(linux, true), true);
+  assert.strictEqual(ML.exclusiveMicrophone(linux, false), false);
+  assert.strictEqual(ML.exclusiveMicrophone(windows, true), false);
+  assert.strictEqual(ML.exclusiveMicrophone(undefined, true), false);
+});
