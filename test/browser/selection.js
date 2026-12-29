@@ -19,10 +19,19 @@ const resting = () => document.querySelectorAll('#card-grids .card.resting').len
 /* ---- everything on at first, a tap picks ---- */
 app.openMenu();
 ['div', 'add'].forEach((m) => mode(m).click());
-check('at first "all" is on and nothing else',
-      pressed('row-picker') === 'all' && pressed('range-picker') === 'all'
+check('at first "all" is on for the rows, the sections stop at 100 and 1000 is off',
+      pressed('row-picker') === 'all' && pressed('range-picker') === '10,20,100'
         && pressed('mode-picker') === 'mul,div,add',
       [pressed('row-picker'), pressed('range-picker'), pressed('mode-picker')].join(' / '));
+section(1000).click();
+check('a tap on 1000 makes the sections "all"',
+      pressed('range-picker') === 'all' && settings().addSections.join() === '10,20,100,1000',
+      pressed('range-picker') + ' / ' + settings().addSections.join());
+section(1000).click();
+check('and from "all" the next tap on 1000 leaves 1000 alone',
+      pressed('range-picker') === '1000' && settings().addSections.join() === '1000',
+      pressed('range-picker'));
+app.setAddSections([10, 20, 100]);
 {
   const before = untouched(), seen = [];
   for (const n of [7, 8, 7, 8, 'hard', 7, 'all', 'all']) {
@@ -83,7 +92,7 @@ check('at first "all" is on and nothing else',
         JSON.stringify(at));
   check('no button changes its size or its place',
         first.join() === second.join() && second.join() === third.join(), first.join(' '));
-  check('every button is big enough for a finger', small.length === 0 && buttons().length === 20,
+  check('every button is big enough for a finger', small.length === 0 && buttons().length === 21,
         small.map((b) => b.textContent) + ' of ' + buttons().length);
   row('all').click(); section('all').click(); mode('div').click();
 }
@@ -110,6 +119,7 @@ check('at first "all" is on and nothing else',
           && row('hard').textContent === ML.t(language.value, 'rows.hard')
           && row(7).getAttribute('aria-label') === ML.t(language.value, 'rows.rowLabel', { n: 7 })
           && section(10).textContent === ML.t(language.value, 'range.10')
+          && section(1000).textContent === ML.t(language.value, 'range.1000')
           && mode('div').textContent === ML.t(language.value, 'mode.div'),
         row('all').textContent + ', ' + section(10).textContent);
   language.value = was;

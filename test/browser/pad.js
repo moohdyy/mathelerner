@@ -316,6 +316,88 @@ for (const language of ML.LANGUAGE_ORDER) {
   }
 }
 
+/* ---- four digits: 1000 ---- */
+// Sets up one fixed question by feeding the draw: mode, section, the big number
+// and the first part.
+function drawFixed(rolls) {
+  const real = Math.random, queue = rolls.slice();
+  Math.random = () => (queue.length ? queue.shift() : 0.5);
+  try { app.nextQuestion(); } finally { Math.random = real; }
+}
+app.setAddSections([1000]);
+app.setModes(['add']);
+drawFixed([0, 0, 0.9999, 0.5]);
+{
+  const task = app.session.task, was = app.profile().practice.add.correct;
+  check('the fixed question is 500 + 500', task.key === '500+500' && task.expected === 1000, task.key);
+  await tap(digit(1)); await tap(digit(0)); await tap(digit(0));
+  const three = answer() === '100' && asked() === task.id;
+  await tap(digit(0));
+  check('the fourth digit of a result of 1000 grades at once as right',
+        three && asked() !== task.id && app.profile().practice.add.correct === was + 1,
+        'three=' + three + ', correct ' + was + ' → ' + app.profile().practice.add.correct);
+  await tap(digit(1)); await tap(digit(0)); await tap(digit(0)); await tap(digit(0)); await tap(digit(7));
+  check('a fifth digit is not accepted', answer() === '1000' || answer() === '', answer());
+}
+
+/* ---- a long question stays on one line ---- */
+// 320 px wide is the narrowest phone; 568×320 is the same phone on its side.
+async function layout(width, height, touch) {
+  if (touch) await touchDevice(width, height);
+  else {
+    await cdp('Emulation.setTouchEmulationEnabled', { enabled: false });
+    await cdp('Emulation.setDeviceMetricsOverride',
+              { width, height, deviceScaleFactor: 1, mobile: false });
+    await sleep(150);
+  }
+}
+function oneLine() {
+  const q = byId('question'), range = document.createRange();
+  range.selectNodeContents(q);
+  const rects = [...range.getClientRects()], box = range.getBoundingClientRect();
+  const size = parseFloat(getComputedStyle(q).fontSize), problems = [];
+  if (box.height > size * 1.6) problems.push('wraps');
+  if (box.left < 0 || box.right > innerWidth) problems.push(`leaves the screen (${Math.round(box.left)}..${Math.round(box.right)} of ${innerWidth})`);
+  if (q.scrollWidth > q.clientWidth) problems.push('is cut off');
+  // Fitting by a hair is not fitting: another font or a wider glyph wraps it.
+  // The question stands alone in the width, or in the left column beside the pad.
+  const sideways = innerWidth > innerHeight && matchMedia('(hover: none)').matches;
+  const room = sideways ? byId('pad').getBoundingClientRect().left - 16 - innerWidth * 0.05
+                        : innerWidth - 32;
+  if (box.width > room * 0.9) problems.push(`has no room to spare (${Math.round(room)}px)`);
+  if (document.documentElement.scrollWidth > innerWidth) problems.push('the page scrolls sideways');
+  return { problems, size, rects: rects.length, width: Math.round(box.width) };
+}
+const SIZES = {};
+for (const [width, height, touch] of [[320, 568, true], [568, 320, true], [320, 568, false],
+                                      [320, 640, false]]) {
+  await layout(width, height, touch);
+  const label = `${width}×${height}${touch ? ' touch' : ''}`;
+  for (const [mode, section, rolls, key] of [
+    ['sub', 1000, [0, 0, 0.9999, 0.2455], '1000-246'],
+    ['add', 1000, [0, 0, 0.835, 0.5482], '467+385'],
+    ['sub', 1000, [0, 0, 0.9999, 0.9999], '1000-999'],
+    ['sub', 100, [0, 0, 0.9999, 0.9999], '100-99'],
+    ['add', 10, [0, 0, 0, 0], '1+1']
+  ]) {
+    app.setAddSections([section]);
+    app.setModes([mode]);
+    drawFixed(rolls);
+    const got = app.session.task.key, r = oneLine();
+    SIZES[label + ' ' + key] = r.size;
+    check(`${key} stands in one line on ${label}`,
+          got === key && r.problems.length === 0,
+          `${got}: ${r.problems.join('; ')} (${r.size}px, ${r.width}px wide)`);
+  }
+  const small = SIZES[label + ' 1+1'], big = SIZES[label + ' 1000-246'];
+  check(`short questions keep their size, long ones get a smaller one on ${label}`,
+        byId('question').classList.contains('long') === false && big < small,
+        `short ${small}px, long ${big}px`);
+}
+app.setModes(['mul']);
+app.setRows([7, 8]);
+await mouseDevice();
+
 /* ---- and back to a mouse ---- */
 app.nextQuestion();
 {

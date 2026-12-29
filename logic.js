@@ -13,7 +13,7 @@
      place it is written down; the menu reads it from here. Every commit that
      touches index.html or logic.js raises it exactly once — patch for fixes,
      minor for new behaviour. See CLAUDE.md. */
-  var VERSION = '1.5.0';
+  var VERSION = '1.6.0';
 
   /* ===================================================================
      Section 0 — languages
@@ -36,8 +36,8 @@
 
   var REQUIRED_LOCALE_FIELDS = ['id', 'label', 'htmlLang', 'speechLang', 'decimal',
                                 'spell', 'extraWords', 'fillerWords', 'plural',
-                                'spokenQuestion', 'spokenDivision', 'spokenAddition', 'spokenSubtraction', 'divideSign',
-                                'texts'];
+                                'spokenQuestion', 'spokenDivision', 'spokenAddition',
+                                'spokenSubtraction', 'divideSign', 'texts'];
 
   // Two forms are enough for German and English. A language that needs more
   // brings its own selector in its pack.
@@ -60,6 +60,7 @@
   // The hyphen and the space survive only until normalizeWord runs over it;
   // both spellings therefore end up as the same table key.
   function spellEnglish(n) {
+    if (n === 1000) return 'one thousand';
     if (n < 100) return spellEnglishBelow100(n);
     var h = Math.floor(n / 100), r = n % 100;
     return EN_ONES[h] + ' hundred' + (r === 0 ? '' : ' ' + spellEnglishBelow100(r));
@@ -78,7 +79,7 @@
       // "eine" is deliberately absent: the article hides inside hesitation
       // phrases like "vielleicht eine" and would turn those into a wrong
       // answer. Recognisers return "eins" or "1" for the number itself.
-      extraWords: { eins: 1, zwo: 2 },
+      extraWords: { eins: 1, zwo: 2, tausend: 1000 },
       // "hundertfünf" is more common than "einhundertfünf"; the generated
       // table only produces the long form.
       extraForms: function (map, norm) {
@@ -178,6 +179,7 @@
         'range.10': 'bis 10',
         'range.20': '10 bis 20',
         'range.100': '20 bis 100',
+        'range.1000': '100 bis 1000',
         'practice.add': 'Plus heute: {n}, davon {correct} richtig',
         'practice.sub': 'Minus heute: {n}, davon {correct} richtig',
 
@@ -237,6 +239,17 @@
       // number found, "oh, twenty-four" would be graded as 0 and the card
       // would fall back. Hesitating must not cost a card.
       extraWords: {},
+      // "hundred and five" and "a hundred and five" are 105 as well; the
+      // article only ever appears here as part of such a form, never alone.
+      extraForms: function (map, norm) {
+        var h;
+        map.hundred = 100; map.ahundred = 100;
+        map.thousand = 1000; map.athousand = 1000;
+        for (h = 101; h <= 199; h++) {
+          var tail = norm(spellEnglish(h)).slice(3);
+          map[tail] = h; map['a' + tail] = h;
+        }
+      },
       // "one hundred and five" has to join to "onehundredfive".
       fillerWords: ['and'],
       plural: pluralOneOther,
@@ -322,6 +335,7 @@
         'range.10': 'up to 10',
         'range.20': '10 to 20',
         'range.100': '20 to 100',
+        'range.1000': '100 to 1000',
         'practice.add': 'Plus today: {n}, {correct} correct',
         'practice.sub': 'Minus today: {n}, {correct} correct',
 
@@ -434,6 +448,7 @@
   }
 
   function spellGerman(n) {
+    if (n === 1000) return 'eintausend';
     if (n < 100) return spellBelow100(n);
     var h = Math.floor(n / 100), r = n % 100;
     return ONES[h] + 'hundert' + (r === 0 ? '' : spellBelow100(r));
@@ -448,13 +463,13 @@
     return String(s).toLowerCase().replace(/ß/g, 'ss').replace(/[^\p{L}\p{N}]/gu, '');
   }
 
-  // The word table is built from the pack's spell() for 0-999 and cached on
+  // The word table is built from the pack's spell() for 0-1000 and cached on
   // the pack — building it costs a thousand calls and must not happen per
   // utterance.
   function numberWords(loc) {
     if (loc._words) return loc._words;
     var map = Object.create(null);
-    for (var n = 0; n <= 999; n++) map[normalizeWord(loc.spell(n))] = n;
+    for (var n = 0; n <= 1000; n++) map[normalizeWord(loc.spell(n))] = n;
     if (typeof loc.extraForms === 'function') loc.extraForms(map, normalizeWord);
     var extra = loc.extraWords || {};
     var words = Object.keys(extra);
@@ -480,14 +495,19 @@
     var matches = [];
 
     // Digit runs and letter runs in text order; everything else separates.
-    var raw = String(text).match(/\d+|\p{L}+/gu) || [];
+    // A digit run may carry the pack's group separator, but only between one
+    // to three digits and exactly three: "1.000" is 1000 in German, "1.0000"
+    // and "1,000" are not.
+    var sep = loc.decimal === ',' ? '\\.' : ',';
+    var raw = String(text).match(new RegExp(
+      '\\d{1,3}(?:' + sep + '\\d{3})+(?!\\d)|\\d+|\\p{L}+', 'gu')) || [];
     var table = numberWords(loc);
     var fillers = loc.fillerWords || [];
     // null marks a digit token's slot so joining cannot span it.
     var values = [];   // parallel to words: the digit token's value, or null
     var words = [];
     for (var k = 0; k < raw.length; k++) {
-      if (/^\d/.test(raw[k])) { values.push(parseInt(raw[k], 10)); words.push(''); continue; }
+      if (/^\d/.test(raw[k])) { values.push(parseInt(raw[k].replace(/\D/g, ''), 10)); words.push(''); continue; }
       var w = normalizeWord(raw[k]);
       if (w.length === 0 || fillers.indexOf(w) !== -1) continue;
       values.push(null);
@@ -830,18 +850,23 @@
     return out;
   }
 
-  // The sections of addition, named by their highest sum: 2 to 10, 11 to 20,
-  // 21 to 100. A sum belongs to exactly one, so they can be combined freely.
-  var ADD_SECTIONS = [10, 20, 100];
+  // The sections of addition and subtraction, named by their highest number:
+  // 2 to 10, 11 to 20, 21 to 100, 101 to 1000. A number belongs to exactly
+  // one, so they can be combined freely. "All" is the full list, 1000
+  // included; the default stops at 100, so that nobody gets 1000 unasked.
+  var ADD_SECTIONS = [10, 20, 100, 1000];
+  var DEFAULT_ADD_SECTIONS = [10, 20, 100];
 
-  function addSectionOf(sum) { return sum <= 10 ? 10 : sum <= 20 ? 20 : 100; }
+  function addSectionOf(sum) {
+    return sum <= 10 ? 10 : sum <= 20 ? 20 : sum <= 100 ? 100 : 1000;
+  }
 
-  // A broken selection heals to all sections, never to "nothing". Always a
+  // A broken selection heals to the default, never to "nothing". Always a
   // fresh array, in ascending order.
   function normalizeAddSections(value) {
     var out = Array.isArray(value)
       ? ADD_SECTIONS.filter(function (n) { return value.indexOf(n) !== -1; }) : [];
-    return out.length === 0 ? ADD_SECTIONS.slice() : out;
+    return out.length === 0 ? DEFAULT_ADD_SECTIONS.slice() : out;
   }
 
   // `addRanges` is what versions before 1.3.0 stored. Its 20 meant "2 to 20",
@@ -868,7 +893,7 @@
     function draw(n) { return Math.min(Math.floor(opts.rng() * n), n - 1); }
     for (tries = 0; tries < 20; tries++) {
       hi = sections[draw(sections.length)];
-      lo = hi === 10 ? 2 : hi === 20 ? 11 : 21;
+      lo = hi === 10 ? 2 : hi === 20 ? 11 : hi === 100 ? 21 : 101;
       big = lo + draw(hi - lo + 1);
       part = 1 + draw(big - 1);
       key = format(big, part);
@@ -1281,7 +1306,7 @@
   var STATE_VERSION = 1;
   var DEFAULT_SETTINGS = { tts: false, stt: false, thresholdMs: DEFAULT_THRESHOLD_MS,
                            lang: DEFAULT_LANGUAGE, rows: ALL_ROWS.slice(), rowsHard: false,
-                           modes: ['mul'], addSections: ADD_SECTIONS.slice() };
+                           modes: ['mul'], addSections: DEFAULT_ADD_SECTIONS.slice() };
 
   function defaultState() {
     return { version: STATE_VERSION, activeProfile: null, profiles: {} };
@@ -1590,8 +1615,8 @@
      Section 7 — the number pad
      =================================================================== */
 
-  // The largest result is 100.
-  var MAX_TYPED_DIGITS = 3;
+  // The largest number is 1000.
+  var MAX_TYPED_DIGITS = 4;
 
   // The text after a key of the pad: '0' to '9' or 'back'. Anything else leaves
   // it as it is.
@@ -1646,6 +1671,7 @@
     normalizeModes: normalizeModes,
     toggleMode: toggleMode,
     ADD_SECTIONS: ADD_SECTIONS,
+    DEFAULT_ADD_SECTIONS: DEFAULT_ADD_SECTIONS,
     addSectionOf: addSectionOf,
     normalizeAddSections: normalizeAddSections,
     pickAddition: pickAddition,

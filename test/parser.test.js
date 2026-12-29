@@ -195,3 +195,31 @@ test('spellEnglish produces the forms the table is built from', () => {
   assert.strictEqual(ML._spellEnglish(100), 'one hundred');
   assert.strictEqual(ML._spellEnglish(0), 'zero');
 });
+
+test('a thousand is understood in words and with a group separator', () => {
+  for (const s of ['tausend', 'eintausend', 'ein tausend', '1000', '1.000']) {
+    assert.deepStrictEqual(ML.parseNumbers(s, 'de'), [1000], s);
+  }
+  for (const s of ['one thousand', 'a thousand', '1000', '1,000']) {
+    assert.deepStrictEqual(ML.parseNumbers(s, 'en'), [1000], s);
+  }
+  assert.deepStrictEqual(ML.parseNumbers('1.000 minus 246', 'de'), [1000, 246]);
+  assert.deepStrictEqual(ML.parseNumbers('a hundred and five', 'en'), [105]);
+  assert.deepStrictEqual(ML.parseNumbers('two hundred and five', 'en'), [205]);
+});
+
+test('the group separator follows the language and needs exactly three digits', () => {
+  assert.deepStrictEqual(ML.parseNumbers('1.0000', 'de'), [1, 0]);
+  assert.deepStrictEqual(ML.parseNumbers('12.345', 'de'), [12345]);
+  assert.deepStrictEqual(ML.parseNumbers('1,000', 'de'), [1, 0]);
+  assert.deepStrictEqual(ML.parseNumbers('1.000', 'en'), [1, 0]);
+  assert.deepStrictEqual(ML.parseNumbers('12, 345', 'en'), [12, 345]);
+  assert.deepStrictEqual(ML.parseNumbers('1,0000', 'en'), [1, 0]);
+  assert.deepStrictEqual(ML.parseNumbers('3.5', 'de'), [3, 5]);
+  assert.deepStrictEqual(ML.parseNumbers('52,17', 'de'), [52, 17]);
+});
+
+test('the spelling of 1000 is a word in both languages', () => {
+  assert.strictEqual(ML._spellGerman(1000), 'eintausend');
+  assert.strictEqual(ML._spellEnglish(1000), 'one thousand');
+});

@@ -12,7 +12,7 @@ Gemeisterte Aufgaben kommen nach 2, dann 7, dann 30 Tagen einmal zur Kontrolle
 wieder.
 
 Dazu gibt es die Umkehraufgaben: `42 : 7` zu `6 × 7`, ebenfalls 100 Karten mit
-eigenem Fortschritt und denselben Regeln. Und es gibt Plus und Minus bis 100, als reine
+eigenem Fortschritt und denselben Regeln. Und es gibt Plus und Minus bis 1000, als reine
 Übung ohne Karten. Alle vier Übungsarten lassen sich einzeln oder gemischt üben.
 
 ## Nutzung
@@ -99,8 +99,14 @@ abgezogene Zahl ebenfalls — negative Zahlen und die 0 kommen nicht vor.
 Der **Zahlenraum für Plus und Minus** gilt für beide gemeinsam. Bei Plus richtet
 er sich nach dem Ergebnis, bei Minus nach der ersten Zahl, also der größten:
 „bis 10“ heißt 2 bis 10, „10 bis 20“ heißt 11 bis 20, „20 bis 100“ heißt 21 bis
-100. Ausgewählt wird wie bei den Zahlenreihen; die gewählten kommen etwa gleich
-oft dran. Die Zahlenreihen gelten für Plus und Minus nicht.
+100, „100 bis 1000“ heißt 101 bis 1000 mit beliebigen Zahlen. Ausgewählt wird wie
+bei den Zahlenreihen; die gewählten kommen etwa gleich oft dran. **Vorgabe ist
+bis 100**: 10, 20 und 100 sind an, „Alle“ und 1000 aus — wer bis 1000 üben will,
+tippt auf „100 bis 1000“ (alle vier gewählt heißt „Alle“). Bestehende Profile
+bekommen die 1000 nicht von selbst. Bei Spracheingabe versteht der Trainer auch
+„tausend“ und „eintausend“ (englisch „one thousand“), die Schreibweise „1.000“
+beziehungsweise „1,000“ und „a hundred and five“ als 105; am Nummernblock und mit
+der Tastatur lassen sich vier Ziffern eingeben. Die Zahlenreihen gelten für Plus und Minus nicht.
 
 Sind in der Mischung alle Karten gemeistert, geht es mit Plus und Minus weiter;
 „Alles gemeistert“ erscheint nur ohne sie.
@@ -165,7 +171,7 @@ node --test test/*.test.js
 node test/browser/run.js
 ```
 
-Die 274 Tests der ersten Zeile decken ab: Zahlenparser in beiden Sprachen,
+Die 279 Tests der ersten Zeile decken ab: Zahlenparser in beiden Sprachen,
 Sprachpakete und Übersetzer, Scheduler, die zweistufige Zeitanzeige, Speicherschicht, der
 Anzeigezustand des Mikrofons, die Auswahl des gewerteten Werts aus einem
 Erkennungsergebnis, die Auswahl der Zahlenreihen und Übungsarten, die

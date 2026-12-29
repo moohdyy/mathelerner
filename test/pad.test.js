@@ -14,8 +14,9 @@ test('back removes the last digit and copes with an empty field', () => {
   assert.strictEqual(ML.padPress('', 'back'), '');
 });
 
-test('three digits are the limit', () => {
-  assert.strictEqual(ML.padPress('100', '7'), '100');
+test('four digits are the limit', () => {
+  assert.strictEqual(ML.padPress('100', '0'), '1000');
+  assert.strictEqual(ML.padPress('1000', '7'), '1000');
 });
 
 test('a leading zero gives way to the next digit', () => {

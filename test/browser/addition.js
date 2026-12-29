@@ -279,7 +279,7 @@ app.openMenu();
   const chosen = () => app.profile().settings.addSections.join();
   for (const n of [10, 100, 10, 100]) { rangeButton(n).click(); taps.push(chosen()); }
   check('tapping the sections selects them, and the last one gone means all',
-        taps.join(' / ') === '10 / 10,100 / 100 / 10,20,100'
+        taps.join(' / ') === '10 / 10,100 / 100 / 10,20,100,1000'
           && rangeButton('all').getAttribute('aria-pressed') === 'true',
         taps.join(' / '));
   check('a tap on a section changes neither counter nor card nor clock',

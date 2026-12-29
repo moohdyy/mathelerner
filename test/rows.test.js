@@ -90,10 +90,12 @@ test('a tap selects: all, one, more, fewer and back to all', () => {
 
 test('the same tap serves the addition sections', () => {
   const tap = (selection, n) => ML.tapSelection(selection, ML.ADD_SECTIONS, n);
-  assert.deepStrictEqual(tap([10, 20, 100], 10), [10]);
+  assert.deepStrictEqual(tap([10, 20, 100], 10), [20, 100]);
   assert.deepStrictEqual(tap([10], '100'), [10, 100], 'digit strings count');
   assert.deepStrictEqual(tap([10, 100], 20), [10, 20, 100]);
-  assert.deepStrictEqual(tap([10], 10), [10, 20, 100]);
+  assert.deepStrictEqual(tap([10], 10), [10, 20, 100, 1000], 'the last one off is all four');
+  assert.deepStrictEqual(tap([10, 20, 100], 1000), [10, 20, 100, 1000]);
+  assert.deepStrictEqual(tap(ML.ADD_SECTIONS, 1000), [1000], 'from all the first tap leaves one');
 });
 
 test('no single number is chosen under "all" and under the hard ones', () => {

@@ -143,11 +143,14 @@ test('an addition task reads as a sum', () => {
   assert.strictEqual(ML.task('add', '47+38', 'en').spoken, '47 plus 38');
 });
 test('addition sections heal to all, sorted and without duplicates', () => {
-  for (const v of [undefined, null, [], [1000], 'x', {}]) {
+  for (const v of [undefined, null, [], [500], 'x', {}]) {
     assert.deepStrictEqual(ML.normalizeAddSections(v), [10, 20, 100]);
   }
+  assert.deepStrictEqual(ML.DEFAULT_ADD_SECTIONS, [10, 20, 100]);
+  assert.deepStrictEqual(ML.ADD_SECTIONS, [10, 20, 100, 1000]);
+  assert.deepStrictEqual(ML.normalizeAddSections([1000, 10]), [10, 1000]);
   assert.deepStrictEqual(ML.normalizeAddSections([100, 10, 100]), [10, 100]);
-  assert.notStrictEqual(ML.normalizeAddSections(undefined), ML.ADD_SECTIONS);
+  assert.notStrictEqual(ML.normalizeAddSections(undefined), ML.DEFAULT_ADD_SECTIONS);
   assert.deepStrictEqual([2, 10, 11, 20, 21, 100].map(ML.addSectionOf),
     [10, 10, 20, 20, 100, 100]);
 });
@@ -264,4 +267,15 @@ test('a recent subtraction in the session is not asked again', () => {
     answered: 0, refreshesShown: 0, freeplay: false, rng: () => rolls.shift() });
   assert.strictEqual(q.mode, 'sub');
   assert.notStrictEqual(q.key, '2-1');
+});
+
+test('the largest section holds 101 to 1000', () => {
+  assert.deepStrictEqual([100, 101, 1000].map(ML.addSectionOf), [100, 1000, 1000]);
+  for (const [mode, pick] of [['add', ML.pickAddition], ['sub', ML.pickSubtraction]]) {
+    for (let i = 0; i < 3000; i++) {
+      const t = ML.task(mode, pick({ sections: [1000], recent: [], rng: Math.random }), 'de');
+      const largest = mode === 'add' ? t.expected : t.a;
+      assert.ok(largest >= 101 && largest <= 1000 && t.b >= 1 && t.expected >= 1);
+    }
+  }
 });

@@ -110,6 +110,24 @@ await sleep(300);
         `waiting=${waiting}, ${n} → ${counted('sub')}`);
 }
 
+/* ---- up to 1000 ---- */
+{
+  app.setAddSections([1000]);
+  const bigger = { sub: 0, add: 0 };
+  for (const m of ['sub', 'add']) {
+    app.setModes([m]);
+    for (let i = 0; i < 40; i++) {
+      app.nextQuestion();
+      const t = app.session.task, largest = m === 'sub' ? t.a : t.expected;
+      if (largest > 100 && largest <= 1000 && t.b >= 1 && t.expected >= 1) bigger[m]++;
+    }
+  }
+  check('with the section 1000 alone every question is above 100', bigger.sub === 40 && bigger.add === 40,
+        JSON.stringify(bigger));
+  app.setAddSections([100]);
+  app.setModes(['sub']);
+}
+
 /* ---- the microphone hears nothing ---- */
 async function failPass(error) {
   const rec = probe.rec;

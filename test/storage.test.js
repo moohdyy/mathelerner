@@ -387,7 +387,8 @@ test('a new profile starts with everything selected', () => {
 test('the old ranges of addition become sections', () => {
   for (const [ranges, sections] of [
     [[20], [10, 20]], [[100], [100]], [[20, 100], [10, 20, 100]],
-    [undefined, [10, 20, 100]], [[1000], [10, 20, 100]], ['x', [10, 20, 100]]
+    [undefined, [10, 20, 100]], [[1000], [10, 20, 100]], ['x', [10, 20, 100]],
+    [[20, 100, 1000], [10, 20, 100]]
   ]) {
     const s = loadSettings((q) => { delete q.addSections; q.addRanges = ranges; });
     assert.deepStrictEqual(s.addSections, sections, JSON.stringify(ranges));
@@ -398,8 +399,9 @@ test('the old ranges of addition become sections', () => {
 test('stored sections win over left-over ranges, broken ones heal to all', () => {
   const load = (v) => loadSettings((q) => { q.addSections = v; q.addRanges = [100]; });
   assert.deepStrictEqual(load([20]).addSections, [20]);
+  assert.deepStrictEqual(load([1000]).addSections, [1000]);
   assert.ok(!('addRanges' in load([20])));
-  for (const bad of [null, [], [30], 'x']) {
+  for (const bad of [null, [], [30], [500], 'x']) {
     assert.deepStrictEqual(load(bad).addSections, [10, 20, 100], JSON.stringify(bad));
   }
 });
@@ -421,4 +423,14 @@ test('a stored hard state is kept, one that does not fit its rows heals', () => 
   const other = load([7], true);
   assert.strictEqual(other.rowsHard, false);
   assert.deepStrictEqual(other.rows, [7]);
+});
+
+test('the default never reaches 1000 on its own', () => {
+  assert.deepStrictEqual(ML.newProfile('New', NOW).settings.addSections, [10, 20, 100]);
+  assert.deepStrictEqual(loadSettings((q) => { delete q.addSections; }).addSections,
+    [10, 20, 100]);
+  assert.deepStrictEqual(loadSettings((q) => { delete q.addSections; delete q.addRanges; })
+    .addSections, [10, 20, 100]);
+  assert.deepStrictEqual(loadSettings((q) => { q.addSections = []; }).addSections,
+    [10, 20, 100]);
 });

@@ -9,7 +9,7 @@ Arbeiten am Code wichtig ist und sich nicht aus einer einzelnen Datei ergibt.
 ## Kommandos
 
 ```
-node --test test/*.test.js           # gesamte Suite (aktuell 274 Tests)
+node --test test/*.test.js           # gesamte Suite (aktuell 279 Tests)
 node --test test/parser.test.js      # eine einzelne Datei
 node test/browser/run.js             # die Browser-Prüfungen für index.html
 python3 -m http.server 8000          # zum Ausprobieren, dann http://localhost:8000/
@@ -49,7 +49,7 @@ hineingereicht — `opts.now`, `opts.rng`, das Storage-Objekt mit
 `getItem`/`setItem`. Die Sprache gehört in dieselbe Reihe: sie wird als
 Parameter hineingereicht, `logic.js` liest sie nie selbst aus einem Profil.
 Genau das macht Scheduler, Speicherschicht und Textbildung ohne Browser
-testbar, und genau daran hängen die 274 Tests.
+testbar, und genau daran hängen die 279 Tests.
 
 Die einzige erlaubte Ausnahme ist `typeof self !== 'undefined' ? self : this`
 in der UMD-Hülle. `logic.js` muss außerdem CommonJS-kompatibel bleiben — kein
@@ -336,8 +336,12 @@ sind mehrfach falsch umgesetzt worden:
   Auffrischungsplan zurückkommen. Das freie Weiterüben zieht aus derselben
   Auswahl.
 - **„Alle“ ist die volle Liste, kein eigener Wert.** `rows` mit allen zehn und
-  `addSections` mit allen dreien heißen „Alle“; die einzelnen Knöpfe sind dann
-  aus. Welche an sind, sagen `ML.singleRows` und `ML.singleAddSections`, den
+  `addSections` mit allen vieren (`ML.ADD_SECTIONS` = 10, 20, 100, 1000)
+  heißen „Alle“; die einzelnen Knöpfe sind dann aus. **Die Vorgabe ist nicht
+  „Alle“:** `ML.DEFAULT_ADD_SECTIONS` = 10, 20, 100, und dahin heilen
+  `normalizeAddSections`, `sectionsFromRanges` und ein neues Profil. Wer die
+  Heilung auf `ADD_SECTIONS` stellt, gibt bestehenden Profilen die 1000
+  ungefragt. Die Auswahl 10, 20, 100 ist deshalb drei einzelne Knöpfe, nicht „Alle“. Welche an sind, sagen `ML.singleRows` und `ML.singleAddSections`, den
   Tipp rechnet `ML.tapSelection` für beide. Die Übungsarten haben kein „Alle“
   und behalten ihren Schalter `ML.toggleMode`.
 - **`task.id` ist eindeutig, `task.key` nicht.** Mal und Geteilt teilen sich die
@@ -412,6 +416,19 @@ sind mehrfach falsch umgesetzt worden:
   stammen aus der einsprachigen Fassung, unabhängig davon, was der Browser
   meldet. Für `settings.rows`, `settings.rowsHard`, `settings.modes`,
   `settings.addSections`, `divCards` und `practice` gilt dasselbe.
+- **Tausendertrennung im Parser folgt dem Sprachpaket.** Ist `decimal` `,`, ist
+  das Gruppenzeichen `.` („1.000“), sonst `,` („1,000“). Gruppiert wird nur
+  zwischen einer bis drei Ziffern und genau drei weiteren, die keine vierte
+  Ziffer nach sich ziehen; „1.0000“, „12, 345“ und das Zeichen der anderen
+  Sprache bleiben getrennte Zahlen. Die Wörter „tausend“/„eintausend“ und
+  „one thousand“ kommen aus `spell(1000)` und `extraWords`/`extraForms`; das
+  englische „a“ steht dabei nur in diesen Formen („a hundred and five“), nie
+  allein in den Zahlwörtern.
+- **Lange Aufgaben haben eine eigene Schriftgröße.** `showQuestion()` setzt
+  `#question.long` ab neun Zeichen („467 + 385“, „1000 − 246“); kurze behalten
+  ihre Größe. Das Maß ist gemessen (`pad.js`: 320 px, Touch hoch und quer,
+  ohne Touch) und verlangt Luft, nicht nur „passt gerade so“. Wer
+  `#question.textContent` direkt setzt, umgeht die Klasse.
 - **`addSections` ist nicht `addRanges` unter neuem Namen.** Die 20 hieß dort
   „2 bis 20“ und heißt jetzt „11 bis 20“. `loadState` übersetzt den alten Wert
   einmal (20 wird 10 und 20) und entfernt das alte Feld. Unter dem alten Namen
