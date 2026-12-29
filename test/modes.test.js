@@ -196,3 +196,72 @@ test('plus has no cards, so it can never reach one of multiplication', () => {
   assert.strictEqual(ML.cardsFor(p, 'mul'), p.cards);
   assert.notStrictEqual(p.cards['7x8'], 'stray');
 });
+
+test('a subtraction task reads as a difference', () => {
+  assert.deepStrictEqual(ML.task('sub', '52-17', 'de'),
+    { id: '52-17', mode: 'sub', key: '52-17', a: 52, b: 17, expected: 35,
+      text: '52 − 17', spoken: '52 minus 17' });
+  assert.strictEqual(ML.task('sub', '52-17', 'en').spoken, '52 minus 17');
+});
+test('the first number stays inside the section and the result is at least one', () => {
+  for (const [sections, lo, hi] of [[[10], 2, 10], [[20], 11, 20], [[100], 21, 100]]) {
+    let min = Infinity, max = 0;
+    for (let i = 0; i < 3000; i++) {
+      const t = ML.task('sub', ML.pickSubtraction({ sections, recent: [], rng: Math.random }), 'de');
+      assert.ok(t.a >= lo && t.a <= hi && t.b >= 1 && t.expected >= 1);
+      min = Math.min(min, t.a); max = Math.max(max, t.a);
+    }
+    assert.strictEqual(min, lo);
+    assert.strictEqual(max, hi);
+  }
+});
+test('subtraction draws in the order of addition, from one shared helper', () => {
+  const rolls = () => { const r = [0.3, 0.6, 0.9]; return () => r.shift(); };
+  const add = ML.pickAddition({ sections: [100], recent: [], rng: rolls() });
+  const sub = ML.pickSubtraction({ sections: [100], recent: [], rng: rolls() });
+  // section, then the sum / first number (69), then the second draw (62)
+  assert.strictEqual(add, '62+7');
+  assert.strictEqual(sub, '69-62');
+});
+test('a recent subtraction is not repeated, a stuck rng still yields one', () => {
+  const rolls = [0, 0, 0, 0, 0.5, 0.5];
+  assert.notStrictEqual(
+    ML.pickSubtraction({ sections: [10], recent: ['2-1'], rng: () => rolls.shift() }), '2-1');
+  assert.strictEqual(ML.pickSubtraction({ sections: [10], recent: ['2-1'], rng: () => 0 }), '2-1');
+});
+test('a subtraction is selected by its first number, not by its result', () => {
+  const s = { modes: ['sub'], addSections: [100] };
+  assert.strictEqual(ML.questionSelected(ML.task('sub', '52-47', 'de'), s), true);
+  assert.strictEqual(ML.questionSelected(ML.task('sub', '20-3', 'de'), s), false);
+  assert.strictEqual(ML.questionSelected(ML.task('sub', '52-47', 'de'),
+    { modes: ['add'], addSections: [100] }), false);
+});
+test('minus has no cards', () => {
+  assert.deepStrictEqual(ML.cardsFor(profile(['mul', 'sub']), 'sub'), {});
+  assert.deepStrictEqual(['mul', 'div', 'add', 'sub'].map(ML.isPractice), [false, false, true, true]);
+  assert.deepStrictEqual(ML.MODES, ['mul', 'div', 'add', 'sub']);
+  assert.deepStrictEqual(ML.PRACTICE_MODES, ['add', 'sub']);
+  assert.strictEqual(ML.openTotal(profile(['mul', 'sub'])), 100);
+  assert.strictEqual(ML.openCount(profile(['sub'])), 0);
+});
+test('four modes mix about equally', () => {
+  const r = draw(profile(['mul', 'div', 'add', 'sub']), {}, 4000);
+  for (const m of ['mul', 'div', 'add', 'sub']) {
+    const n = r.filter((q) => q.mode === m).length;
+    assert.ok(n > 800 && n < 1200, m + ': ' + n);
+  }
+});
+test('after mastered cards only minus goes on', () => {
+  const p = profile(['mul', 'sub']);
+  master(p.cards);
+  const r = draw(p, { recent: { mul: [] } });
+  assert.ok(r.every((q) => q !== null && q.mode === 'sub' && q.fromFreePlay === false));
+  assert.ok(r.every((q) => ML.questionSelected(ML.task('sub', q.key, 'de'), p.settings)));
+});
+test('a recent subtraction in the session is not asked again', () => {
+  const rolls = [0, 0, 0, 0, 0, 0.5, 0.5];   // mode, then 2-1 (recent), then another
+  const q = ML.pickQuestion(profile(['sub']), { now: NOW, recent: { sub: ['2-1'] },
+    answered: 0, refreshesShown: 0, freeplay: false, rng: () => rolls.shift() });
+  assert.strictEqual(q.mode, 'sub');
+  assert.notStrictEqual(q.key, '2-1');
+});

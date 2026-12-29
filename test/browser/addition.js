@@ -72,7 +72,7 @@ app.nextQuestion();
           && app.profile().stats.totalAnswers === answers + 3,
         counted() + ', cards untouched=' + (snapshot() === before));
   check('a wrong plus answer is counted in the line at once',
-        line === app.t('practice.today', { n: 2, correct: 1 }), line);
+        line === app.t('practice.add', { n: 2, correct: 1 }), line);
 
   app.setModes(['mul', 'add']);
   const drawn = drawUntil('mul');
@@ -86,7 +86,7 @@ app.nextQuestion();
           + ` times: clock=${runs} bar shown=${barOnCard}`);
   check('the line joins cards and plus',
         both === app.t('trainer.progress', { n: ML.openCount(app.profile()), total: 100 })
-          + ' · ' + app.t('practice.today', { n: 3, correct: 2 }), both);
+          + ' · ' + app.t('practice.add', { n: 3, correct: 2 }), both);
 }
 
 /* ---- the content stays where it is ---- */
@@ -131,7 +131,7 @@ app.nextQuestion();
   const entry = app.profile().practice.add;
   Date.prototype.getDate = real;
   check('the counter follows the local day while the page stays open',
-        kept.day === day(today) && empty === app.t('practice.today', { n: 0, correct: 0 })
+        kept.day === day(today) && empty === app.t('practice.add', { n: 0, correct: 0 })
           && entry.day === day(next) && entry.answered === 1 && entry.correct === 1,
         kept.day + ' → ' + entry.day + ': ' + empty);
   app.profile().practice.add = kept;
@@ -270,7 +270,7 @@ app.openMenu();
   check('the menu shows only what fits the selection',
         seen === 'false,true / true,false / true,true', seen);
   check('the menu names the practice of today',
-        byId('practice-today').textContent === app.t('practice.today', { n: 4, correct: 3 }),
+        byId('practice-today').textContent === app.t('practice.add', { n: 4, correct: 3 }),
         byId('practice-today').textContent);
 
   const before = counted(), cards = snapshot();
@@ -323,7 +323,7 @@ app.openMenu();
   check('switching the profile switches the selection',
         second === 'mul,mul,true,false,false' && state() === 'add,add,false,true,true'
           && secondLine === app.t('trainer.progress', { n: 100, total: 100 })
-          && byId('progress').textContent === app.t('practice.today', { n: 4, correct: 3 }),
+          && byId('progress').textContent === app.t('practice.add', { n: 4, correct: 3 }),
         second + ' (' + secondLine + ') → ' + state() + ' (' + byId('progress').textContent + ')');
 }
 app.closeMenu();

@@ -9,7 +9,7 @@ Arbeiten am Code wichtig ist und sich nicht aus einer einzelnen Datei ergibt.
 ## Kommandos
 
 ```
-node --test test/*.test.js           # gesamte Suite (aktuell 264 Tests)
+node --test test/*.test.js           # gesamte Suite (aktuell 274 Tests)
 node --test test/parser.test.js      # eine einzelne Datei
 node test/browser/run.js             # die Browser-Prüfungen für index.html
 python3 -m http.server 8000          # zum Ausprobieren, dann http://localhost:8000/
@@ -49,7 +49,7 @@ hineingereicht — `opts.now`, `opts.rng`, das Storage-Objekt mit
 `getItem`/`setItem`. Die Sprache gehört in dieselbe Reihe: sie wird als
 Parameter hineingereicht, `logic.js` liest sie nie selbst aus einem Profil.
 Genau das macht Scheduler, Speicherschicht und Textbildung ohne Browser
-testbar, und genau daran hängen die 264 Tests.
+testbar, und genau daran hängen die 274 Tests.
 
 Die einzige erlaubte Ausnahme ist `typeof self !== 'undefined' ? self : this`
 in der UMD-Hülle. `logic.js` muss außerdem CommonJS-kompatibel bleiben — kein
@@ -213,7 +213,7 @@ sind mehrfach falsch umgesetzt worden:
   kein `error`; ohne ihn kam jedes Wort an. Der Preis: die Zeit läuft bis zum
   ersten Ergebnis statt bis zum Sprechschluss. Und weil dort niemand das
   Sprechende meldet, bewaffnet schon `speechstart` die Nachfrist; ohne das bliebe
-  eine verschluckte Antwort bei Plus unbemerkt.
+  eine verschluckte Antwort bei Plus und Minus unbemerkt.
 - **Die Sprache des Erkenners gehört ins Log.** `start requested (de-DE)`.
   Ohne sie ist ein Erkenner, der in der falschen Sprache zuhört, unsichtbar:
   im Log steht dann „Familiarizes“ für „fünfunddreißig“ und nichts sagt,
@@ -353,19 +353,25 @@ sind mehrfach falsch umgesetzt worden:
   das Einmaleins mischen. Der Weg zu den Karten ist `ML.cardsFor(profile,
   mode)`. Gewertet wird nach der Übungsart der Aufgabe, nicht nach der gerade
   im Menü eingestellten.
-- **Plus wertet nie eine Karte.** Es hat keine: `submitAnswer` zählt bei `'add'`
-  nur die Tagesübung (`ML.countPractice`) und ruft `gradeAnswer` nicht auf.
-  `ML.cardsFor(profile, 'add')` liefert ein leeres Objekt statt `cards`, damit
-  auch ein Versehen keine Mal-Karte trifft. Wer über Karten läuft, nimmt
-  `CARD_MODES`, nie `MODES`. Der Tag kommt aus `localDay()` in `index.html` und
+- **Plus und Minus werten nie eine Karte.** Sie haben keine
+  (`ML.PRACTICE_MODES`, `ML.isPractice`): `submitAnswer` zählt dort nur die
+  Tagesübung je Übungsart (`profile.practice[mode]`, `ML.countPractice`) und ruft
+  `gradeAnswer` nicht auf. `ML.cardsFor(profile, mode)` liefert für beide ein
+  leeres Objekt statt `cards`, damit auch ein Versehen keine Mal-Karte trifft.
+  Wer über Karten läuft, nimmt `CARD_MODES`, nie `MODES`. Ein Vergleich
+  `=== 'add'` ist in `index.html` ein Fehler: er lässt Minus durch die
+  Kartenschiene laufen und wirft dort auf eine Karte, die es nicht gibt.
+  Plus und Minus teilen sich Ziehung (`pickPractice`) und Zahlenraum
+  (`addSections`); bei Minus wählt die **erste** Zahl den Abschnitt, nicht das
+  Ergebnis. Der Tag kommt aus `localDay()` in `index.html` und
   wird bei jeder Antwort und jedem Zeichnen neu gefragt — die Seite kann über
   Mitternacht offen bleiben; `toISOString()` wäre UTC.
-- **Plus hat keine Uhr.** `clockRunning()` ist dort `false`, auch mit Mikrofon;
+- **Plus und Minus haben keine Uhr.** `clockRunning()` ist dort `false`, auch mit Mikrofon;
   damit laufen weder Balken noch Gesamtfrist. `#timerbar` ist dort nur unsichtbar
   (`#trainer.no-clock`, `visibility`), nicht `hidden` — sonst springt in der
   Mischung die Aufgabe. Eine verschluckte Antwort meldet allein die Nachfrist
   nach dem Sprechende.
-- **Stille bei Plus ist kein Mikrofonfehler.** Ohne Uhr darf ein Kind beliebig
+- **Stille bei Plus und Minus ist kein Mikrofonfehler.** Ohne Uhr darf ein Kind beliebig
   lange überlegen. `no-speech` und ein Watchdog-Schlag auf einen begonnenen
   Durchgang zählen dort nicht in `stt.consecutiveErrors`; gezählt schalteten
   fünf davon ein gesundes Mikrofon ab. Ein ausbleibender Start, `network` und
@@ -381,7 +387,7 @@ sind mehrfach falsch umgesetzt worden:
   Knopf bleibt dort diesem Knopf überlassen, sonst löste es doppelt aus.
 - **Eine Auswahländerung wertet keine Karte und stellt die Uhr nicht.** Das gilt
   für Zahlenreihen (`setRows`), Übungsarten (`setModes`) und die Zahlenräume von
-  Plus (`setAddSections`).
+  Plus und Minus (`setAddSections`).
   Dieselbe Regel wie beim Sprachwechsel: sie passiert im offenen Menü, wo die
   Uhr steht, und `closeMenu` startet sie. Die einzige Sonderbewegung liegt in
   `closeMenu`: gehört die wartende Aufgabe nicht mehr zur Auswahl, wird sie
@@ -525,7 +531,7 @@ eingebauten `WebSocket` (ab Node 21 global, also ohne Abhängigkeit) — die
 Vorgabe „keine Abhängigkeiten“ gilt auch für ihn. `mocks.js` stellt Erkenner,
 Pegel-Detektor und Vorlesen nach. Die Prüfungen gegen `window.__app` liegen in
 `scenario.js` (Spracheingabe), `flow.js` (Ablauf, Menü, Vorlesen), `modes.js`
-(Übungsarten wählen und mischen), `addition.js` (Plus), `pad.js` (Nummernblock,
+(Übungsarten wählen und mischen), `addition.js` (Plus), `subtraction.js` (Minus), `pad.js` (Nummernblock,
 mit emuliertem Touch-Gerät), `android.js` (ohne Pegel-Detektor), `damaged.js` und `blocked.js` (kaputter und
 gesperrter Speicher); jede Datei bekommt eine frische Seite. Berichte über UI-Verhalten sind ohne solche Messung nicht
 belastbar — mehrfach sahen Fixes im Code korrekt aus und wirkten trotzdem
@@ -608,6 +614,8 @@ aufweicht, macht aus dem Schweigen einen sichtbaren Schlüsselnamen im Menü.
   der Übungsarten
 - `docs/superpowers/specs/…-nummernblock-design.md` — die verbindliche Spec des
   Nummernblocks
+- `docs/superpowers/specs/…-subtraktion-tausend-design.md` — die verbindliche
+  Spec von Minus und des Zahlenraums bis 1000
 - `docs/superpowers/plans/…-einmaleins-trainer.md` — der Umsetzungsplan.
   **Achtung:** Er enthält an mehreren Stellen Code, der sich als fehlerhaft
   erwiesen hat und im Repo korrigiert wurde. Bei Abweichung gilt der Code.

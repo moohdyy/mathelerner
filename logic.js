@@ -13,7 +13,7 @@
      place it is written down; the menu reads it from here. Every commit that
      touches index.html or logic.js raises it exactly once — patch for fixes,
      minor for new behaviour. See CLAUDE.md. */
-  var VERSION = '1.4.2';
+  var VERSION = '1.5.0';
 
   /* ===================================================================
      Section 0 — languages
@@ -36,7 +36,7 @@
 
   var REQUIRED_LOCALE_FIELDS = ['id', 'label', 'htmlLang', 'speechLang', 'decimal',
                                 'spell', 'extraWords', 'fillerWords', 'plural',
-                                'spokenQuestion', 'spokenDivision', 'spokenAddition', 'divideSign',
+                                'spokenQuestion', 'spokenDivision', 'spokenAddition', 'spokenSubtraction', 'divideSign',
                                 'texts'];
 
   // Two forms are enough for German and English. A language that needs more
@@ -99,6 +99,7 @@
       // Digits again, so the engine keeps the stress; only the operator is a word.
       spokenDivision: function (a, b) { return a + ' geteilt durch ' + b; },
       spokenAddition: function (a, b) { return a + ' plus ' + b; },
+      spokenSubtraction: function (a, b) { return a + ' minus ' + b; },
       divideSign: ':',
       texts: {
         'box.name.0': 'neu',
@@ -127,7 +128,7 @@
         'menu.settings': 'Einstellungen',
         'menu.modes': 'Übungsarten',
         'menu.rows': 'Zahlenreihen',
-        'menu.ranges': 'Zahlenraum für Plus',
+        'menu.ranges': 'Zahlenraum für Plus und Minus',
         'menu.threshold': 'Zeitschwelle in Sekunden',
         'menu.language': 'Sprache',
         'menu.progress': 'Fortschritt',
@@ -161,6 +162,7 @@
         'mode.mul': 'Mal',
         'mode.div': 'Geteilt',
         'mode.add': 'Plus',
+        'mode.sub': 'Minus',
         'modes.lastOne': 'Mindestens eine Übungsart muss ausgewählt bleiben.',
 
         'rows.hint': 'Tippe an, was du üben willst. Eine Aufgabe kommt dran, wenn eine ' +
@@ -176,7 +178,8 @@
         'range.10': 'bis 10',
         'range.20': '10 bis 20',
         'range.100': '20 bis 100',
-        'practice.today': 'Plus heute: {n}, davon {correct} richtig',
+        'practice.add': 'Plus heute: {n}, davon {correct} richtig',
+        'practice.sub': 'Minus heute: {n}, davon {correct} richtig',
 
         'trainer.answerLabel': 'Antwort',
         'trainer.backspace': 'Letzte Ziffer löschen',
@@ -240,6 +243,7 @@
       spokenQuestion: function (a, b) { return a + ' times ' + b; },
       spokenDivision: function (a, b) { return a + ' divided by ' + b; },
       spokenAddition: function (a, b) { return a + ' plus ' + b; },
+      spokenSubtraction: function (a, b) { return a + ' minus ' + b; },
       divideSign: '÷',
       texts: {
         'box.name.0': 'new',
@@ -268,7 +272,7 @@
         'menu.settings': 'Settings',
         'menu.modes': 'Practice',
         'menu.rows': 'Number rows',
-        'menu.ranges': 'Number range for plus',
+        'menu.ranges': 'Number range for plus and minus',
         'menu.threshold': 'Time threshold in seconds',
         'menu.language': 'Language',
         'menu.progress': 'Progress',
@@ -302,6 +306,7 @@
         'mode.mul': 'Times',
         'mode.div': 'Divide',
         'mode.add': 'Plus',
+        'mode.sub': 'Minus',
         'modes.lastOne': 'At least one kind of practice has to stay selected.',
 
         'rows.hint': 'Tap what you want to practise. A question comes up when one of its ' +
@@ -317,7 +322,8 @@
         'range.10': 'up to 10',
         'range.20': '10 to 20',
         'range.100': '20 to 100',
-        'practice.today': 'Plus today: {n}, {correct} correct',
+        'practice.add': 'Plus today: {n}, {correct} correct',
+        'practice.sub': 'Minus today: {n}, {correct} correct',
 
         'trainer.answerLabel': 'Answer',
         'trainer.backspace': 'Delete last digit',
@@ -790,10 +796,14 @@
   }
 
   // The kinds of exercise. A card mode owns a card set in the profile; MODES
-  // also holds addition, which has none, so everything that walks over cards
-  // iterates CARD_MODES (intersected with the chosen modes), never MODES.
-  var MODES = ['mul', 'div', 'add'];
+  // also holds addition and subtraction, which have none (PRACTICE_MODES), so
+  // everything that walks over cards iterates CARD_MODES (intersected with the
+  // chosen modes), never MODES.
+  var MODES = ['mul', 'div', 'add', 'sub'];
   var CARD_MODES = ['mul', 'div'];
+  var PRACTICE_MODES = ['add', 'sub'];
+
+  function isPractice(mode) { return PRACTICE_MODES.indexOf(mode) !== -1; }
 
   // A broken selection heals to multiplication, the original behaviour — never
   // to "nothing", which would leave no question to ask. Always a fresh array,
@@ -845,24 +855,37 @@
     return normalizeAddSections(out);
   }
 
-  // An addition such as '47+38'. Three rng calls per attempt: the section, the
-  // sum within it, the first summand from [1, sum - 1] — so neither summand is
-  // ever 0. The section is drawn first so that all come up equally often
-  // although the small ones hold far fewer sums. Recent questions are avoided
-  // for a limited number of attempts; a stuck rng then still yields a question.
-  function pickAddition(opts) {
+  // The shared draw of addition and subtraction. Three rng calls per attempt:
+  // the section, the number within it (the sum, or the first number of a
+  // subtraction), the first part from [1, that number - 1] — so neither part
+  // is ever 0. The section is drawn first so that all come up equally often
+  // although the small ones hold far fewer numbers. Recent questions are
+  // avoided for a limited number of attempts; a stuck rng still yields one.
+  // `format(big, part)` builds the key from the number and the first part.
+  function pickPractice(opts, format) {
     var sections = normalizeAddSections(opts.sections), recent = opts.recent || [];
-    var key = null, tries, lo, hi, sum, a;
+    var key = null, tries, lo, hi, big, part;
     function draw(n) { return Math.min(Math.floor(opts.rng() * n), n - 1); }
     for (tries = 0; tries < 20; tries++) {
       hi = sections[draw(sections.length)];
       lo = hi === 10 ? 2 : hi === 20 ? 11 : 21;
-      sum = lo + draw(hi - lo + 1);
-      a = 1 + draw(sum - 1);
-      key = a + '+' + (sum - a);
+      big = lo + draw(hi - lo + 1);
+      part = 1 + draw(big - 1);
+      key = format(big, part);
       if (recent.indexOf(key) === -1) return key;
     }
     return key;
+  }
+
+  // An addition such as '47+38'.
+  function pickAddition(opts) {
+    return pickPractice(opts, function (sum, a) { return a + '+' + (sum - a); });
+  }
+
+  // A subtraction such as '52-17': the first number is drawn inside the
+  // section, the subtrahend from [1, first - 1], so the result is at least 1.
+  function pickSubtraction(opts) {
+    return pickPractice(opts, function (first, b) { return first + '-' + b; });
   }
 
   // The chosen modes that own cards.
@@ -874,10 +897,11 @@
     return out;
   }
 
-  // Addition owns no cards. It gets an empty set of its own rather than the
-  // multiplication cards, so that no slip can ever grade one of those.
+  // Addition and subtraction own no cards. They get an empty set of their own
+  // rather than the multiplication cards, so that no slip can ever grade one of
+  // those.
   function cardsFor(profile, mode) {
-    if (mode === 'add') return {};
+    if (isPractice(mode)) return {};
     return (mode === 'div' ? profile.divCards : profile.cards) || {};
   }
 
@@ -892,6 +916,12 @@
       a = Number(parts[0]); b = Number(parts[1]);
       return { id: key, mode: 'add', key: key, a: a, b: b, expected: a + b,
                text: a + ' + ' + b, spoken: locale(lang).spokenAddition(a, b) };
+    }
+    if (mode === 'sub') {
+      parts = key.split('-');
+      a = Number(parts[0]); b = Number(parts[1]);
+      return { id: key, mode: 'sub', key: key, a: a, b: b, expected: a - b,
+               text: a + ' \u2212 ' + b, spoken: locale(lang).spokenSubtraction(a, b) };
     }
     ab = parseCardKey(key);
     if (mode === 'div') {
@@ -913,6 +943,11 @@
     if (t.mode === 'add') {
       return normalizeAddSections(settings && settings.addSections)
         .indexOf(addSectionOf(t.expected)) !== -1;
+    }
+    // The first number is the largest one, so it names the section.
+    if (t.mode === 'sub') {
+      return normalizeAddSections(settings && settings.addSections)
+        .indexOf(addSectionOf(t.a)) !== -1;
     }
     var ab = parseCardKey(t.key);
     return cardSelected(ab.a, ab.b, settings);
@@ -1029,8 +1064,8 @@
     var settings = profile.settings || {};
     var chosen = normalizeModes(settings.modes), left = [], mode, key, at, i;
     var recent = opts.recent || {};
-    // Addition owns no cards and always has something to ask, so it is drawn
-    // like a card mode but can never run dry.
+    // Addition and subtraction own no cards and always have something to ask,
+    // so they are drawn like a card mode but can never run dry.
     for (i = 0; i < MODES.length; i++) {
       if (chosen.indexOf(MODES[i]) !== -1) left.push(MODES[i]);
     }
@@ -1038,9 +1073,10 @@
       at = Math.floor(opts.rng() * left.length);
       if (at >= left.length) at = left.length - 1;
       mode = left.splice(at, 1)[0];
-      if (mode === 'add') {
-        return { mode: 'add', key: pickAddition({ sections: settings.addSections,
-          recent: recent.add || [], rng: opts.rng }), fromFreePlay: false };
+      if (isPractice(mode)) {
+        return { mode: mode, key: (mode === 'add' ? pickAddition : pickSubtraction)({
+          sections: settings.addSections, recent: recent[mode] || [], rng: opts.rng }),
+          fromFreePlay: false };
       }
       key = pickNext(cardsFor(profile, mode), {
         now: opts.now, recent: recent[mode] || [], answered: opts.answered,
@@ -1251,9 +1287,12 @@
     return { version: STATE_VERSION, activeProfile: null, profiles: {} };
   }
 
-  // The daily counter of addition, which has no cards: only the day and two
-  // tallies. `day` arrives as a string parameter — logic.js never reads a clock.
-  function newPractice() { return { add: { day: '', answered: 0, correct: 0 } }; }
+  // The daily counters of addition and subtraction, which have no cards: each
+  // only the day and two tallies. `day` arrives as a string parameter —
+  // logic.js never reads a clock.
+  function newPractice() {
+    return { add: { day: '', answered: 0, correct: 0 }, sub: { day: '', answered: 0, correct: 0 } };
+  }
 
   function validCount(n) { return typeof n === 'number' && isFinite(n) && n >= 0 && n % 1 === 0; }
 
@@ -1368,7 +1407,9 @@
         if (!pr.practice || typeof pr.practice !== 'object' || Array.isArray(pr.practice)) {
           pr.practice = newPractice();
         }
+        // Each counter heals for itself: a broken one must not cost the other.
         if (!usablePracticeEntry(pr.practice.add)) pr.practice.add = newPractice().add;
+        if (!usablePracticeEntry(pr.practice.sub)) pr.practice.sub = newPractice().sub;
         healCards(pr.divCards);
         healCards(pr.cards);
         healthy[ids[i]] = pr;
@@ -1599,6 +1640,8 @@
     singleAddSections: singleAddSections,
     tapSelection: tapSelection,
     MODES: MODES,
+    PRACTICE_MODES: PRACTICE_MODES,
+    isPractice: isPractice,
     CARD_MODES: CARD_MODES,
     normalizeModes: normalizeModes,
     toggleMode: toggleMode,
@@ -1606,6 +1649,7 @@
     addSectionOf: addSectionOf,
     normalizeAddSections: normalizeAddSections,
     pickAddition: pickAddition,
+    pickSubtraction: pickSubtraction,
     countPractice: countPractice,
     practiceToday: practiceToday,
     chosenCardModes: chosenCardModes,

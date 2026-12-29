@@ -336,7 +336,7 @@ test('missing or broken practice heals without touching the cards', () => {
     return ML.loadState(fakeStorage({ [ML.STORAGE_KEY]: JSON.stringify(
       { version: 1, activeProfile: 'p1', profiles: { p1: p } }) })).profiles.p1;
   };
-  const fresh = { add: { day: '', answered: 0, correct: 0 } };
+  const fresh = { add: { day: '', answered: 0, correct: 0 }, sub: { day: '', answered: 0, correct: 0 } };
   for (const bad of [undefined, null, [], { add: 'x' }, { add: { day: 5, answered: NaN } }]) {
     const p = load((q) => { if (bad === undefined) delete q.practice; else q.practice = bad; });
     assert.deepStrictEqual(p.practice, fresh);
@@ -344,7 +344,24 @@ test('missing or broken practice heals without touching the cards', () => {
     assert.strictEqual(p.divCards['6x7'].box, 1);
   }
   const kept = { add: { day: '2026-12-28', answered: 7, correct: 5 } };
-  assert.deepStrictEqual(load((q) => { q.practice = kept; }).practice, kept);
+  const both = { add: kept.add, sub: { day: '2026-12-28', answered: 2, correct: 1 } };
+  assert.deepStrictEqual(load((q) => { q.practice = both; }).practice, both);
+});
+test('a state from before minus loads with plus unchanged and minus empty', () => {
+  const load = (practice) => {
+    const p = ML.newProfile('Old', NOW);
+    p.cards['7x8'].box = 2;
+    p.practice = practice;
+    return ML.loadState(fakeStorage({ [ML.STORAGE_KEY]: JSON.stringify(
+      { version: 1, activeProfile: 'p1', profiles: { p1: p } }) })).profiles.p1;
+  };
+  const add = { day: '2026-12-28', answered: 4, correct: 3 };
+  const p = load({ add });
+  assert.deepStrictEqual(p.practice, { add, sub: { day: '', answered: 0, correct: 0 } });
+  assert.strictEqual(p.cards['7x8'].box, 2);
+  const broken = load({ add, sub: { day: 5 } });
+  assert.deepStrictEqual(broken.practice.add, add, 'a broken sub leaves add alone');
+  assert.deepStrictEqual(broken.practice.sub, { day: '', answered: 0, correct: 0 });
 });
 
 // What loadState makes of the settings an earlier version has written.

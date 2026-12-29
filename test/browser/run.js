@@ -16,6 +16,7 @@ const SCENARIOS = [
   { file: 'flow.js' },
   { file: 'modes.js' },
   { file: 'addition.js' },
+  { file: 'subtraction.js' },
   { file: 'selection.js' },
   { file: 'pad.js' },
   { file: 'android.js', before: `

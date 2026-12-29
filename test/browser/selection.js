@@ -83,7 +83,7 @@ check('at first "all" is on and nothing else',
         JSON.stringify(at));
   check('no button changes its size or its place',
         first.join() === second.join() && second.join() === third.join(), first.join(' '));
-  check('every button is big enough for a finger', small.length === 0 && buttons().length === 19,
+  check('every button is big enough for a finger', small.length === 0 && buttons().length === 20,
         small.map((b) => b.textContent) + ' of ' + buttons().length);
   row('all').click(); section('all').click(); mode('div').click();
 }

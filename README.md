@@ -12,8 +12,8 @@ Gemeisterte Aufgaben kommen nach 2, dann 7, dann 30 Tagen einmal zur Kontrolle
 wieder.
 
 Dazu gibt es die Umkehraufgaben: `42 : 7` zu `6 × 7`, ebenfalls 100 Karten mit
-eigenem Fortschritt und denselben Regeln. Und es gibt Plus bis 100, als reine
-Übung ohne Karten. Alle drei Übungsarten lassen sich einzeln oder gemischt üben.
+eigenem Fortschritt und denselben Regeln. Und es gibt Plus und Minus bis 100, als reine
+Übung ohne Karten. Alle vier Übungsarten lassen sich einzeln oder gemischt üben.
 
 ## Nutzung
 
@@ -60,7 +60,7 @@ Marke wird er bernsteinfarben und dicker: die Antwort zählt weiterhin, die
 Aufgabe bleibt aber stehen — sie fällt dadurch aber auch nicht zurück. Ist der
 Balken leer, ist die Zeit um und die Aufgabe gilt als falsch. Die ganze
 Fläche leuchtet nach jeder Antwort kurz grün oder rot auf und trägt dabei ein
-✓ oder ✗ in der Mitte. Bei Plus gibt es keinen Balken und keine Frist.
+✓ oder ✗ in der Mitte. Bei Plus und Minus gibt es keinen Balken und keine Frist.
 
 Unter „Alle Aufgaben“ steht, was die vier Boxen bedeuten — **neu**,
 **geübt**, **fast sicher**, **gemeistert** — wie viele Aufgaben in jeder
@@ -77,27 +77,33 @@ zwischen Geräten synchronisiert.
 
 ## Übungsarten
 
-Ganz oben unter „Einstellungen“ stehen die Schalter **Mal**, **Geteilt** und
-**Plus**, beliebig kombinierbar. Die gewählten kommen etwa gleich oft dran;
+Ganz oben unter „Einstellungen“ stehen die Schalter **Mal**, **Geteilt**, **Plus** und
+**Minus**, beliebig kombinierbar. Die gewählten kommen etwa gleich oft dran;
 mindestens einer bleibt immer an. Die Auswahl gehört zum Profil. Eine
 abgeschaltete Übungsart behält ihren Fortschritt, und die Anzeigen („noch n von m
 offen“, Boxen, langsamste Aufgaben) zählen nur die gewählten. Das Menü zeigt nur,
 was zur Auswahl passt. Ein Wechsel wertet nie eine Karte.
 
-## Plus
+## Plus und Minus
 
-Plus-Aufgaben werden ausgewürfelt. Es geht um die Übung, nicht ums Abhaken: keine
-Boxen, keine Zeitschwelle, keine Frist. Nach einer falschen Antwort steht die
-Lösung da, bis „Weiter“ gedrückt wird. Gezählt wird nur der Tag — unten und im
-Menü steht „Plus heute: 24, davon 21 richtig“, am nächsten Tag beginnt es bei 0.
+Plus- und Minus-Aufgaben werden ausgewürfelt. Es geht um die Übung, nicht ums
+Abhaken: keine Karten, keine Boxen, keine Zeitschwelle, keine Frist. Nach einer
+falschen Antwort steht die Lösung da, bis „Weiter“ gedrückt wird. Gezählt wird
+nur der Tag, getrennt je Übungsart — unten (mit „ · “ getrennt) und im Menü steht
+je gewählter Art eine Zeile, etwa „Plus heute: 24, davon 21 richtig“ und „Minus
+heute: 10, davon 9 richtig“. Am nächsten Tag beginnt es bei 0.
 
-Der **Zahlenraum für Plus** richtet sich nach dem Ergebnis: „bis 10“ heißt 2 bis
-10, „10 bis 20“ heißt 11 bis 20, „20 bis 100“ heißt 21 bis 100. Ausgewählt wird
-wie bei den Zahlenreihen; die gewählten kommen etwa gleich oft dran. Die
-Zahlenreihen gelten für Plus nicht.
+Minus ist `52 − 17`, gesprochen „52 minus 17“. Das Ergebnis ist mindestens 1, die
+abgezogene Zahl ebenfalls — negative Zahlen und die 0 kommen nicht vor.
 
-Sind in der Mischung alle Karten gemeistert, geht es mit Plus weiter; „Alles
-gemeistert“ erscheint nur ohne Plus.
+Der **Zahlenraum für Plus und Minus** gilt für beide gemeinsam. Bei Plus richtet
+er sich nach dem Ergebnis, bei Minus nach der ersten Zahl, also der größten:
+„bis 10“ heißt 2 bis 10, „10 bis 20“ heißt 11 bis 20, „20 bis 100“ heißt 21 bis
+100. Ausgewählt wird wie bei den Zahlenreihen; die gewählten kommen etwa gleich
+oft dran. Die Zahlenreihen gelten für Plus und Minus nicht.
+
+Sind in der Mischung alle Karten gemeistert, geht es mit Plus und Minus weiter;
+„Alles gemeistert“ erscheint nur ohne sie.
 
 ## Zahlenreihen
 
@@ -159,11 +165,11 @@ node --test test/*.test.js
 node test/browser/run.js
 ```
 
-Die 256 Tests der ersten Zeile decken ab: Zahlenparser in beiden Sprachen,
+Die 274 Tests der ersten Zeile decken ab: Zahlenparser in beiden Sprachen,
 Sprachpakete und Übersetzer, Scheduler, die zweistufige Zeitanzeige, Speicherschicht, der
 Anzeigezustand des Mikrofons, die Auswahl des gewerteten Werts aus einem
 Erkennungsergebnis, die Auswahl der Zahlenreihen und Übungsarten, die
-Plus-Aufgaben samt Tageszähler und
+Plus- und Minus-Aufgaben samt Tageszählern und
 die Fortschrittsanzeige in `logic.js`. Die zweite Zeile prüft `index.html` in
 headless Chrome.
 Sprachein- und -ausgabe werden manuell verifiziert — sie brauchen echte Browser
@@ -175,6 +181,7 @@ und ein echtes Mikrofon.
 - Design der Mehrsprachigkeit: `docs/superpowers/specs/2026-09-11-mehrsprachigkeit-design.md`
 - Design der Übungsarten: `docs/superpowers/specs/2026-12-28-division-addition-design.md`
 - Design der Auswahl: `docs/superpowers/specs/2026-12-28-auswahl-design.md`
+- Design von Minus und Zahlenraum bis 1000: `docs/superpowers/specs/2026-12-29-subtraktion-tausend-design.md`
 - Plan: `docs/superpowers/plans/2026-09-07-einmaleins-trainer.md`
 
 ## Was bewusst nicht gebaut wurde
@@ -183,6 +190,6 @@ Diese Grenzen sind bewusste Entwurfsentscheidungen:
 
 - Kein Punktesystem, keine Abzeichen, keine Sounds oder Leaderboards
 - Keine erweiterte Multiplikationstabelle, keine Division mit Rest
-- Keine Auswertung, welche Plus-Aufgaben schwerfallen
+- Keine Auswertung, welche Plus- oder Minus-Aufgaben schwerfallen
 - Kein Export/Import von Fortschritt
 - Keine Synchronisation zwischen Geräten — der Fortschritt liegt im `localStorage` des einzelnen Browsers, pro Profil

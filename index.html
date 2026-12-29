@@ -105,7 +105,7 @@
     position: absolute; top: 50%; left: 66.667%; width: 2px; height: .78rem;
     transform: translate(-50%, -50%); border-radius: 1px; background: var(--bg);
   }
-  /* Plus has no clock. The bar only turns invisible and keeps its place, so
+  /* Plus and minus have no clock. The bar only turns invisible and keeps its place, so
      that the question does not jump when the kinds are mixed. The class sits on
      #trainer because the phases overwrite the one of the bar. */
   #trainer.no-clock #timerbar { visibility: hidden; }
@@ -337,6 +337,7 @@
     left: .25rem; top: .25rem; transform: none; font-size: .75rem;
   }
   #rows-count, #practice-today { font-size: .9rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  #practice-today { white-space: pre-line; }
   #modes-note { font-size: .9rem; color: var(--warn); }
   #rows-hint { font-size: .9rem; color: var(--muted); line-height: 1.6; max-width: 46ch; }
 
@@ -755,7 +756,8 @@
   function modes() { return ML.normalizeModes(profile().settings.modes); }
   // Those of them that have cards — the ones the menu can show progress for.
   function cardModes() { return ML.chosenCardModes(profile().settings); }
-  function plusChosen() { return modes().indexOf('add') !== -1; }
+  // The chosen kinds without cards: plus and minus, in the order of ML.MODES.
+  function practiceModes() { return modes().filter(ML.isPractice); }
 
   // Today as the child's calendar has it. Not toISOString(): that is UTC, and the
   // counter would start over at the wrong hour.
@@ -766,9 +768,12 @@
     return now.getFullYear() + '-' + two(now.getMonth() + 1) + '-' + two(now.getDate());
   }
 
-  function practiceText() {
-    var today = ML.practiceToday(profile().practice.add, localDay());
-    return t('practice.today', { n: today.answered, correct: today.correct });
+  // One line per chosen kind without cards: how much was practised today.
+  function practiceLines() {
+    return practiceModes().map(function (mode) {
+      var today = ML.practiceToday(profile().practice[mode], localDay());
+      return t('practice.' + mode, { n: today.answered, correct: today.correct });
+    });
   }
 
   // How long the flash lasts. Has to match the two CSS animations — they are
@@ -823,11 +828,11 @@
   // The single question of whether the clock may run at all right now.
   // `session.startedAt === 0` means "not running yet" — the question is being
   // read out. Behind the open menu and during the error display nothing runs
-  // either. Plus never has a clock: it is practice, there is no card to move.
+  // either. Plus and minus never have a clock: they are practice, no card to move.
   function clockRunning() {
     return session.currentKey !== null && !session.awaitingAck
         && el.menu.hidden && session.startedAt !== 0
-        && session.task.mode !== 'add';
+        && !ML.isPractice(session.task.mode);
   }
 
   function stopClock() {
@@ -949,7 +954,7 @@
         n: ML.openCount(profile()), total: ML.openTotal(profile())
       }));
     }
-    if (plusChosen()) parts.push(practiceText());
+    parts = parts.concat(practiceLines());
     el.progress.textContent = '';
     parts.forEach(function (text, i) {
       if (i > 0) el.progress.appendChild(document.createTextNode(' · '));
@@ -994,9 +999,9 @@
       return;
     }
 
-    // Only real refreshes scheduled by pickNext count against the quota. Plus has
-    // no card that could be one.
-    if (!drawn.fromFreePlay && drawn.mode !== 'add' &&
+    // Only real refreshes scheduled by pickNext count against the quota. Plus and
+    // minus have no card that could be one.
+    if (!drawn.fromFreePlay && !ML.isPractice(drawn.mode) &&
         ML.cardsFor(p, drawn.mode)[drawn.key].box === ML.BOX_MASTERED) {
       session.refreshesShown++;
     }
@@ -1012,7 +1017,7 @@
     session.recognitionLost = false;
 
     el.question.textContent = session.task.text;
-    el.trainer.classList.toggle('no-clock', session.task.mode === 'add');
+    el.trainer.classList.toggle('no-clock', ML.isPractice(session.task.mode));
     el.answer.value = '';
     el.feedback.textContent = '';
     el.confirm.textContent = t('trainer.ok');
@@ -1085,9 +1090,10 @@
       // Per spec free practice runs without any box effect: the card is not
       // graded, there is only the feedback.
       p.stats.totalAnswers++;
-    } else if (task.mode === 'add') {
-      // Plus has no cards: it counts the practice of the day and grades nothing.
-      p.practice.add = ML.countPractice(p.practice.add, {
+    } else if (ML.isPractice(task.mode)) {
+      // Plus and minus have no cards: each counts the practice of the day and
+      // grades nothing.
+      p.practice[task.mode] = ML.countPractice(p.practice[task.mode], {
         day: localDay(), correct: correct
       });
       p.stats.totalAnswers++;
@@ -1613,10 +1619,10 @@
       // The watchdog NEVER grades a card and NEVER submits an answer — it only
       // restarts the listening. It pays into the same brake as the recogniser
       // errors, otherwise it would fire endlessly offline or with a broken
-      // microphone. The one exception is a pass on plus that has demonstrably
+      // microphone. The one exception is a pass on plus or minus that has demonstrably
       // begun: without a clock a child may think for as long as it likes, and
       // that silence says nothing about the microphone.
-      if (!(session.task.mode === 'add' && stt.started)) stt.consecutiveErrors++;
+      if (!(ML.isPractice(session.task.mode) && stt.started)) stt.consecutiveErrors++;
       if (stt.consecutiveErrors >= STT_MAX_CONSECUTIVE_ERRORS) {
         sttLog(runId, card, 'watchdog gives up after ' + stt.consecutiveErrors + ' attempts');
         setSttActive(false);
@@ -2040,10 +2046,10 @@
       if (event.error === 'aborted') return;   // our own stopListening() call, not an error
       mic.speaking = false;
       mic.processing = false;
-      // Silence is no failure on plus: there is no clock, so thinking for long is
+      // Silence is no failure on plus or minus: there is no clock, so thinking for long is
       // allowed. Counted, a few of them in a row switched off a healthy
       // microphone.
-      if (!(event.error === 'no-speech' && session.task.mode === 'add')) {
+      if (!(event.error === 'no-speech' && ML.isPractice(session.task.mode))) {
         stt.consecutiveErrors++;
       }
       if (stt.consecutiveErrors >= STT_MAX_CONSECUTIVE_ERRORS) {
@@ -2541,7 +2547,7 @@
                  function (mode) { return t('mode.' + mode); });
     // What belongs to no chosen kind is not there at all.
     el.cardSettings.hidden = cardModes().length === 0;
-    el.addSettings.hidden = !plusChosen();
+    el.addSettings.hidden = practiceModes().length === 0;
   }
 
   // One way in for every change of the kinds of exercise. Like setRows it
@@ -2581,7 +2587,7 @@
     renderPicker(el.rangePicker, 'data-range', ['all'].concat(ML.ADD_SECTIONS),
                  single.length === 0 ? ['all'] : single,
                  function (n) { return t(n === 'all' ? 'rows.all' : 'range.' + n); });
-    el.practiceToday.textContent = practiceText();
+    el.practiceToday.textContent = practiceLines().join('\n');
   }
 
   // One way in for every change of the sections. Like setModes it touches
